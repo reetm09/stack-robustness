@@ -16,6 +16,7 @@ and check_split refuses data that hold any cell outside the training and validat
 """
 
 from dataclasses import dataclass
+from typing import Optional
 
 import numpy as np
 from scipy import sparse
@@ -150,3 +151,64 @@ def validation_rows(data: CellLineData, split: Split) -> dict:
         )
         for gene in sorted(split.val_genes)
     }
+
+
+@dataclass
+class StageCells:
+    """One stage's genes (training, validation or test), loaded for prediction.
+
+    For each gene g: its source-line cells are the model's input (the prompt), and its
+    target-line cells are the answers, which prediction never reads. `truth` is None unless
+    the answers were loaded (for scoring, or as labels for a supervised head).
+    Controls come from this stage's own pools in both lines.
+    """
+
+    stage: str
+    source_line: str
+    target_line: str
+    control_label: str
+    counts: sparse.csr_matrix  # cells x genes, raw counts, columns in STACK vocabulary order
+    library: np.ndarray  # per cell: its total count over all measured genes
+    genes: list  # STACK's vocabulary, in column order
+    line: np.ndarray  # per cell: its cell line
+    target: np.ndarray  # per cell: the knocked-down gene, or the control label
+    inputs: dict  # gene -> rows of its source-line cells
+    query_controls: np.ndarray  # rows of target-line controls: the cells a prediction starts from
+    source_controls: np.ndarray  # rows of source-line controls: a prompt without a knockdown
+    truth: Optional[dict] = None  # gene -> rows of its target-line cells, if loaded
+
+
+def check_stage(cells: StageCells) -> None:
+    """Raise ValueError unless every row is where its role says: inputs are source-line cells of
+    their gene, answers are target-line cells of their gene, and the two control sets hold only
+    control cells of their line. No row has two roles."""
+    n = cells.counts.shape[0]
+    if not (len(cells.line) == len(cells.target) == len(cells.library) == n):
+        raise ValueError("line, target and library need one entry per cell")
+    if cells.counts.shape[1] != len(cells.genes):
+        raise ValueError("counts need one column per vocabulary gene")
+    if not cells.inputs:
+        raise ValueError("no genes to predict")
+    if cells.control_label in cells.inputs:
+        raise ValueError("the control label is listed as a gene")
+    line, target = cells.line.astype(str), cells.target.astype(str)
+
+    def rows_of(name, rows, want_line, want_target):
+        rows = np.asarray(rows, dtype=int)
+        if rows.size == 0:
+            raise ValueError(f"{name}: no cells")
+        if rows.min() < 0 or rows.max() >= n or len(np.unique(rows)) != len(rows):
+            raise ValueError(f"{name}: rows out of range or repeated")
+        if not ((line[rows] == want_line) & (target[rows] == want_target)).all():
+            raise ValueError(f"{name}: holds cells other than {want_line} {want_target}")
+        return rows
+
+    used = [rows_of("query controls", cells.query_controls, cells.target_line, cells.control_label),
+            rows_of("source controls", cells.source_controls, cells.source_line, cells.control_label)]
+    used += [rows_of(f"inputs of {g}", r, cells.source_line, g) for g, r in cells.inputs.items()]
+    if cells.truth is not None:
+        if set(cells.truth) != set(cells.inputs):
+            raise ValueError("answers and inputs cover different genes")
+        used += [rows_of(f"answers of {g}", r, cells.target_line, g) for g, r in cells.truth.items()]
+    if sum(len(r) for r in used) != len(np.unique(np.concatenate(used))):
+        raise ValueError("a cell has two roles")

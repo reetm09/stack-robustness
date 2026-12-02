@@ -15,8 +15,10 @@ code. It reuses `stack_ttt` (Study 4) and `stack_robustness` (shared scoring) un
   (`..` and `../ttt`), so `uv sync` here works only once they are on the same branch.
 - **Tested** with the tests in `tests/`, on synthetic cells and a tiny STACK, on CPU, with the
   server's package versions (torch 2.14.1, arc-stack 0.1.3, pytorch-lightning 2.6.6, scvi-tools
-  1.5.2, geomloss 0.3.1, pandas 3.1.1, anndata 0.13.4, numpy 2.5.5, scipy 1.18.1). **Not yet
-  run** on real data, on the real checkpoint, or on a GPU.
+  1.5.2, geomloss 0.3.1, pandas 3.1.1, anndata 0.13.4, numpy 2.5.5, scipy 1.18.1). Training has
+  run once on real data (the 50-step first run on the lab server). **Not yet run on real data:**
+  validation during training (`--val-every`), the stage loader and prediction
+  (`stack_cellline.predict`).
 - **Needs Andrew's branch from `c0ffb27` on**, where `task_window` returns three values.
   Validation windows follow `AdaptConfig.reveal`, like training. The library default is
   `"target"` (reveal true target cells); Andrew's Study 4 scripts now use `"prompt"`, which
@@ -33,8 +35,10 @@ code. It reuses `stack_ttt` (Study 4) and `stack_robustness` (shared scoring) un
 4. **Remaining method choices.**
    - Loss: STACK's full fine-tuning loss (the default here, as in `ttt/`) or energy distance
      only (the proposal's Eq. 2; `LossWeights(recon=0, sw=0, cls=0)`).
-   - Selection: by validation loss, or by a scored validation metric, which needs an
-     X-Atlas validation `EvalContext`.
+   - Selection: by validation loss (built in: `--val-every` keeps the best step), or by a
+     scored validation metric, which needs an X-Atlas validation `EvalContext`.
+   - Prediction: which profile is scored (`raw`, or `diff` with the control-prompt correction),
+     the number of draws and query cells, and the gene panel. See "Predicting".
    - Step count and learning rate. The defaults are `norman_ttt.py`'s shared-adapter
      settings, not tuned for any cell line.
    - What windows reveal after the prompt (`--reveal target` or `prompt`), and whether f_CLS
@@ -180,25 +184,61 @@ It writes these files to the output directory:
 - `adapter.pt`: the adapters and f_CLS, in the shared adapter's `{"adapters", "cls", "settings"}`
   layout. The settings record the adapted layers, rank, alpha, training settings and genes.
 - `history.jsonl`: per training step, the task, learning rate and each loss component.
-- `val.json`: validation loss before training (zero-shot) and after, per gene and mean.
+- `val.json`: validation loss before training (zero-shot), after, and at the best step, per
+  gene and mean.
 - `run.json`: settings, cost (seconds, peak GPU memory) and the mean validation losses.
+- `adapter_best.pt` and `val_curve.jsonl` (with `val_every > 0`, the default 200): the adapters at
+  the step of lowest validation loss, and the validation loss at every check.
 
-`adapt()` has no per-step hook, so validation runs only before and after training. Compare
-settings across runs by validation loss, as `ttt/PROTOCOL.md` does. A small optional
-`on_step` callback in `stack_ttt.adapt.adapt` would allow validation during a run.
+Validation runs before training, every `val_every` steps and after the last step, through
+`stack_ttt.adapt.adapt`'s `monitor` hook; it does not change the training run. The best step
+can be 0, which is zero-shot STACK. Choosing among steps uses validation genes only.
 
-## Loading for evaluation
+## Predicting
+
+`stack_cellline.predict` predicts one stage's genes with one or more models ("arms"). It loads
+that stage alone (`xatlas.load_stage`): the genes' source-line cells as prompts, and the
+stage's own control pools in both lines. It does not load the genes' target-line cells (the
+answers). Genes, batch files and cell caps are chosen as in training, so a run's validation
+genes are the same. Use `--stage test` only for the final scoring.
+
+```bash
+python -m stack_cellline.predict --stage val \
+    --arm frozen fine=results/cellline/run0/adapter_best.pt \
+    <the same data options as stack_cellline.run> \
+    --val-genes 10 --max-cells-per-gene 256 --max-controls 2000 --batches-per-line 10 \
+    --out results/cellline/run0/predict_val
+```
+
+It writes `plan.json`, `predict.json` (settings, cost, the query cells) and one
+`predictions_<arm>.npz` per arm (`load_predictions`). For each gene, STACK generates the query
+cells with the gene's source-line cells as the prompt, as `stack_ttt.predict.generate` (arc-stack's
+own generation) does, and the profile is the mean log-normalized expression
+(`stack_ttt.predict.mean_log_profile`), the scale of the shared `EvalContext`. Each file holds:
+
+- `raw`: the generated cells' profile, per gene;
+- `diff`: the query cells' observed profile plus generated minus generated from a control
+  prompt (source-line controls), with seeds paired: the adaptation experiment's synthetic
+  control;
+- `query` and `control`: the query cells' observed profile and the control-prompt profile.
+
+Every gene and every arm starts from the same query cells with the same seeds, so they are
+paired. Defaults (T = 1, 2 draws, 384 query cells) follow the adaptation experiment; which
+profile is scored is a team decision. Scoring (an X-Atlas `EvalContext`) is not built yet.
+
+From Python:
 
 ```python
 from stack_cellline.artifact import load_finetuned
+from stack_cellline.predict import PredictConfig, predict_stage
 
 zero_shot = load_finetuned(checkpoint)                       # the released weights
-fine_tuned = load_finetuned(checkpoint, "results/cellline/run0/adapter.pt")
+fine_tuned = load_finetuned(checkpoint, "results/cellline/run0/adapter_best.pt")
+out = predict_stage(fine_tuned, cells, vocab_path, PredictConfig())  # cells: load_stage(...)["cells"]
 ```
 
-Both come back in eval mode with every parameter frozen. Feed both through the same
-generation (`stack_ttt.predict.generate` and `mean_log_profile`) with identical prompts and
-queries, and score them with the same `EvalContext`.
+Both models come back in eval mode with every parameter frozen, and `predict_stage` refuses a
+model that is not.
 
 Two cautions:
 

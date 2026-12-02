@@ -11,9 +11,11 @@ import pyarrow.parquet as pq
 import pytest
 
 from stack_cellline.artifact import load_finetuned
+from stack_cellline.predict import load_predictions
+from stack_cellline.predict import main as predict_main
 from stack_cellline.run import main as run_main
 from stack_cellline.split import main as split_main
-from stack_cellline.xatlas import Subset, load_xatlas, plan_cells, vocabulary_columns
+from stack_cellline.xatlas import Subset, load_stage, load_xatlas, plan_cells, plan_stage, vocabulary_columns
 from stack_cellline.split import read_cells
 
 from conftest import TINY_CONFIG
@@ -190,3 +192,83 @@ def test_command_line_plans_then_fine_tunes_a_short_run(release, tiny_checkpoint
     settings = json.loads((root / "run" / "run.json").read_text())["settings"]
     assert settings["train_genes"] == plan["train_genes"] and settings["target_line"] == "HCT116"
     assert not load_finetuned(tiny_checkpoint, root / "run" / "adapter.pt").training
+
+
+# Loading one stage for prediction.
+
+
+@pytest.mark.parametrize("stage", ["train", "val", "test"])
+@pytest.mark.parametrize("with_truth", [False, True])
+def test_stage_plan_holds_only_its_own_genes_and_pools(release, stage, with_truth):
+    obs, genes, controls = _split_tables(release)
+    plan, report = plan_stage(obs, genes, controls, *LINES, CTRL, stage, with_truth=with_truth)
+
+    own = set(genes.index[genes["split"] == stage])
+    perturbed = plan[plan["gene"] != CTRL]
+    assert set(perturbed["gene"]) == own and report["genes"] == len(own)
+    assert set(plan.loc[plan["gene"] == CTRL, "pool"]) == {stage}
+    by_role = {role: set(zip(group["line"], group["gene"] == CTRL)) for role, group in plan.groupby("role")}
+    assert by_role["input"] == {("HEK293T", False)}
+    assert by_role["query"] == {("HCT116", True)} and by_role["control_prompt"] == {("HEK293T", True)}
+    assert ("truth" in by_role) == with_truth
+    if with_truth:
+        assert by_role["truth"] == {("HCT116", False)}
+    pool_of = controls.set_index("cell_id")["pool"]
+    assert set(pool_of[plan.loc[plan["gene"] == CTRL, "cell_id"]]) == {stage}
+
+
+def test_stage_plan_picks_what_the_training_plan_picks(release):
+    obs, genes, controls = _split_tables(release)
+    small = Subset(n_train_genes=3, n_val_genes=1, max_cells_per_gene=5, max_controls=3, batches_per_line=1)
+    train_plan, _ = plan_cells(obs, genes, controls, *LINES, CTRL, small)
+
+    for stage in ("train", "val"):
+        plan, _ = plan_stage(obs, genes, controls, *LINES, CTRL, stage, small, with_truth=True)
+        trained = train_plan[train_plan["gene"].isin(set(plan["gene"]) - {CTRL}) | (train_plan["pool"] == stage)]
+        here = plan[plan["role"] != "control_prompt"]
+        assert sorted(here["cell_id"]) == sorted(trained["cell_id"])
+
+
+def test_loaded_stage_rows_are_their_cells(release):
+    loaded = load_stage(release["obs"], release["split"], release["data"], gene_metadata(), VOCAB, *LINES, "test",
+                        with_truth=True, log=lambda _: None)
+    cells, plan = loaded["cells"], loaded["plan"]
+
+    np.testing.assert_array_equal(cells.counts.toarray(), np.stack([release["truth"][c] for c in plan["cell_id"]]))
+    test_genes = set(pd.read_csv(release["split"] / "genes.csv", index_col="gene").query("split == 'test'").index)
+    assert set(cells.inputs) == set(cells.truth) == test_genes
+    for gene, rows in cells.inputs.items():
+        assert set(plan.iloc[rows]["line"]) == {"HEK293T"} and set(plan.iloc[rows]["gene"]) == {gene}
+    for gene, rows in cells.truth.items():
+        assert set(plan.iloc[rows]["line"]) == {"HCT116"} and set(plan.iloc[rows]["gene"]) == {gene}
+    assert set(plan.iloc[cells.query_controls]["role"]) == {"query"}
+    assert set(plan.iloc[cells.source_controls]["role"]) == {"control_prompt"}
+
+    without = load_stage(release["obs"], release["split"], release["data"], gene_metadata(), VOCAB, *LINES, "test",
+                         log=lambda _: None)["cells"]
+    assert without.truth is None and set(without.inputs) == test_genes
+    assert not (without.line[without.target != CTRL] == "HCT116").any()  # no answers loaded
+
+
+def test_command_line_predicts_validation_genes_with_both_arms(release, tiny_checkpoint):
+    root = release["root"]
+    common = ["--checkpoint", str(tiny_checkpoint), "--vocab", str(root / "vocab.pkl"),
+              "--gene-metadata", str(root / "gene_metadata.parquet"), "--obs", *release["obs"],
+              "--split", str(release["split"]), "--data", release["data"]]
+    run_main([*common, "--out", str(root / "run"), "--train-genes", "3", "--val-genes", "1", "--max-controls", "8",
+              "--steps", "3", "--lr", "0.1", "--n-cells", "16", "--n-kept", "4", "--val-windows", "1",
+              "--val-every", "1", "--device", "cpu"])  # a large rate, so 3 steps move the adapters
+    assert (root / "run" / "adapter_best.pt").exists() and (root / "run" / "val_curve.jsonl").exists()
+
+    out = root / "predict"
+    summary = predict_main([*common, "--out", str(out), "--stage", "val", "--arm", "frozen",
+                            f"fine={root / 'run' / 'adapter.pt'}", "--n-query", "4", "--draws", "1", "--device", "cpu"])
+    frozen, fine = (load_predictions(out / f"predictions_{arm}.npz") for arm in ("frozen", "fine"))
+
+    val_genes = sorted(pd.read_csv(release["split"] / "genes.csv", index_col="gene").query("split == 'val'").index)
+    assert list(frozen.raw.index) == list(fine.raw.index) == val_genes
+    assert list(frozen.raw.columns) == VOCAB
+    np.testing.assert_array_equal(frozen.query_rows, fine.query_rows)  # both arms start from the same cells
+    assert not np.allclose(frozen.raw.to_numpy(), fine.raw.to_numpy())
+    assert set(summary["arms"]) == {"frozen", "fine"} and len(summary["query_cells"]) == 4
+    assert json.loads((out / "plan.json").read_text())["stage"] == "val"

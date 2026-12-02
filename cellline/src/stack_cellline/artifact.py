@@ -18,20 +18,24 @@ from stack_ttt.model import load_stack
 FORMAT = "stack-cellline-lora/1"
 
 
+def snapshot(model) -> tuple:
+    """(adapters, cls): copies of the model's adapters and f_CLS, as save_adapter_state takes them."""
+    adapters = [(a.detach().cpu().clone(), b.detach().cpu().clone()) for a, b in adapter_state(model)]
+    return adapters, {k: v.detach().cpu().clone() for k, v in model.cls.state_dict().items()}
+
+
 def save_adapter(path, model, settings: dict) -> None:
     """Write the model's adapters and f_CLS, with `settings`, which must name the adapted
     layers ("targets"), "rank" and "alpha"."""
+    save_adapter_state(path, *snapshot(model), settings)
+
+
+def save_adapter_state(path, adapters, cls: dict, settings: dict) -> None:
+    """Write adapters and f_CLS kept with `snapshot` (for example at a run's best step)."""
     for key in ("targets", "rank", "alpha"):
         if key not in settings:
             raise ValueError(f"settings need {key!r} to reload the adapters")
-    torch.save(
-        {
-            "adapters": [(a.cpu(), b.cpu()) for a, b in adapter_state(model)],
-            "cls": {k: v.detach().cpu().clone() for k, v in model.cls.state_dict().items()},
-            "settings": {"format": FORMAT, **settings},
-        },
-        path,
-    )
+    torch.save({"adapters": adapters, "cls": cls, "settings": {"format": FORMAT, **settings}}, path)
 
 
 def read_settings(path) -> dict:

@@ -12,6 +12,12 @@ All of the training cells would need about 130 GB of memory, so loading has two 
    lines, and the target line's training and validation control pools. It never picks a test
    gene or a test-pool control. `Subset` caps genes, cells and batch files for small runs.
 2. load_counts reads only the batch files that hold planned cells.
+
+Prediction loads one stage at a time instead (plan_stage, load_stage): that stage's genes in
+the source line (the inputs), its control pools in both lines, and the stage's target-line
+cells (the answers) only when asked for. It picks genes, batch files and cells as plan_cells
+does, so a run's validation genes are the same in both. It never picks another stage's genes
+or pools, and the test stage is loaded only when asked for by name.
 """
 
 import json
@@ -28,10 +34,11 @@ from scipy import sparse
 
 from .split import _rng
 from .split import read_cells as read_metadata
-from .tasks import CellLineData, Split, check_split
+from .tasks import CellLineData, Split, StageCells, check_split, check_stage
 
 READ = ["cell_barcode", "sample", "total_counts", "gene_token_id", "gene_expression"]
 HF_PREFIX = "hf://"
+STAGES = ("train", "val", "test")
 
 
 @dataclass(frozen=True)
@@ -45,6 +52,7 @@ class Subset:
     max_controls: Optional[int] = None  # per control pool
     batches_per_line: Optional[int] = None  # batch files read per line
     seed: int = 0
+    n_test_genes: Optional[int] = None  # only read by plan_stage("test")
 
 
 def vocabulary_columns(gene_metadata: pd.DataFrame, vocab, aliases=None) -> np.ndarray:
@@ -81,6 +89,30 @@ def _cap(rows: pd.DataFrame, n: Optional[int], rng) -> pd.DataFrame:
     return rows.iloc[np.sort(rng.choice(len(rows), size=n, replace=False))]
 
 
+def _batches(obs: pd.DataFrame, lines, subset: Subset) -> dict:
+    """line -> the batch files read for it."""
+    return {line: _choose(set(obs.loc[obs["line"] == line, "batch"]), subset.batches_per_line,
+                          _rng(subset.seed, "batches", line)) for line in lines}
+
+
+def _stage_genes(split_of: pd.Series, stage: str, subset: Subset) -> list:
+    """The stage's genes, capped by the stage's Subset field."""
+    n = {"train": subset.n_train_genes, "val": subset.n_val_genes, "test": subset.n_test_genes}[stage]
+    return _choose(split_of.index[split_of == stage], n, _rng(subset.seed, "genes", stage))
+
+
+def _perturbed(obs: pd.DataFrame, genes: set, batches: dict, lines, subset: Subset) -> tuple:
+    """(cells, complete): the genes' cells in the chosen batch files, capped per gene and line,
+    and the genes left with cells in every line."""
+    wanted = obs[obs["gene"].isin(genes)]
+    wanted = wanted[[row_batch in batches[row_line] for row_line, row_batch in zip(wanted["line"], wanted["batch"])]]
+    capped = [_cap(group, subset.max_cells_per_gene, _rng(subset.seed, "cells", line, gene))
+              for (line, gene), group in wanted.groupby(["line", "gene"], sort=True)]
+    capped = pd.concat(capped) if capped else wanted.iloc[:0]
+    have = capped.groupby("gene")["line"].nunique()
+    return capped, set(have.index[have == len(lines)])
+
+
 def plan_cells(obs: pd.DataFrame, genes: pd.DataFrame, controls: pd.DataFrame, source_line: str,
                target_line: str, control_label: str, subset: Subset = Subset()) -> tuple:
     """(plan, report). `obs` has columns cell_id, line, gene, batch (split.read_cells);
@@ -92,19 +124,10 @@ def plan_cells(obs: pd.DataFrame, genes: pd.DataFrame, controls: pd.DataFrame, s
     seed = subset.seed
     lines = [source_line, target_line]
     obs = obs[obs["line"].isin(lines)]
-    batches = {line: _choose(set(obs.loc[obs["line"] == line, "batch"]), subset.batches_per_line,
-                             _rng(seed, "batches", line)) for line in lines}
+    batches = _batches(obs, lines, subset)
     split_of = genes["split"]
-    chosen = {stage: _choose(split_of.index[split_of == stage], n, _rng(seed, "genes", stage))
-              for stage, n in (("train", subset.n_train_genes), ("val", subset.n_val_genes))}
-
-    wanted = obs[obs["gene"].isin(set(chosen["train"]) | set(chosen["val"]))]
-    wanted = wanted[[row_batch in batches[row_line] for row_line, row_batch in zip(wanted["line"], wanted["batch"])]]
-    perturbed = [_cap(group, subset.max_cells_per_gene, _rng(seed, "cells", line, gene))
-                 for (line, gene), group in wanted.groupby(["line", "gene"], sort=True)]
-    perturbed = pd.concat(perturbed) if perturbed else wanted.iloc[:0]
-    have = perturbed.groupby("gene")["line"].nunique()
-    complete = set(have.index[have == len(lines)])
+    chosen = {stage: _stage_genes(split_of, stage, subset) for stage in ("train", "val")}
+    perturbed, complete = _perturbed(obs, set(chosen["train"]) | set(chosen["val"]), batches, lines, subset)
     dropped = {stage: sorted(set(g) - complete) for stage, g in chosen.items()}
     chosen = {stage: [g for g in g_list if g in complete] for stage, g_list in chosen.items()}
     perturbed = perturbed[perturbed["gene"].isin(complete)]
@@ -136,6 +159,65 @@ def plan_cells(obs: pd.DataFrame, genes: pd.DataFrame, controls: pd.DataFrame, s
         },
         "train_genes": chosen["train"],
         "val_genes": chosen["val"],
+    }
+    return plan, report
+
+
+def plan_stage(obs: pd.DataFrame, genes: pd.DataFrame, controls: pd.DataFrame, source_line: str,
+               target_line: str, control_label: str, stage: str, subset: Subset = Subset(),
+               with_truth: bool = False) -> tuple:
+    """(plan, report) for predicting one stage's genes ("train", "val" or "test").
+
+    The plan has one row per cell to load (cell_id, line, gene, batch, pool, role), with role:
+      input           the stage's genes in the source line: the prompt
+      truth           the stage's genes in the target line: the answers (only with with_truth)
+      query           target-line controls of the stage's pool: the cells predictions start from
+      control_prompt  source-line controls of the stage's pool: a prompt without a knockdown
+    Genes, batch files and per-gene cells are chosen exactly as plan_cells chooses them, and the
+    target-line pool as plan_cells caps it. A gene is kept only if it has cells in both lines,
+    whether or not the answers are loaded, so the genes do not depend on with_truth.
+    """
+    if stage not in STAGES:
+        raise ValueError(f"stage must be one of {STAGES}, not {stage!r}")
+    lines = [source_line, target_line]
+    obs = obs[obs["line"].isin(lines)]
+    batches = _batches(obs, lines, subset)
+    split_of = genes["split"]
+    chosen = _stage_genes(split_of, stage, subset)
+    perturbed, complete = _perturbed(obs, set(chosen), batches, lines, subset)
+    dropped = sorted(set(chosen) - complete)
+    chosen = [g for g in chosen if g in complete]
+    perturbed = perturbed[perturbed["gene"].isin(complete)]
+    perturbed = perturbed.assign(pool="", role=np.where(perturbed["line"] == source_line, "input", "truth"))
+    if not with_truth:
+        perturbed = perturbed[perturbed["role"] == "input"]
+
+    pools = []
+    for line, role, key in [(target_line, "query", ("controls", stage)),
+                            (source_line, "control_prompt", ("controls", source_line, stage))]:
+        rows = controls[(controls["line"] == line) & (controls["pool"] == stage) & controls["batch"].isin(batches[line])]
+        if rows.empty:
+            raise ValueError(f"the chosen batches hold no {line} control cells in the {stage} pool")
+        pools.append(_cap(rows, subset.max_controls, _rng(subset.seed, *key)).assign(gene=control_label, role=role))
+
+    columns = ["cell_id", "line", "gene", "batch", "pool", "role"]
+    plan = pd.concat([perturbed[columns]] + [p[columns] for p in pools], ignore_index=True)
+    others = set(split_of.index[split_of != stage])
+    if set(plan["gene"]) & others:
+        raise AssertionError(f"a gene of another stage was planned for {stage}")
+    if set(plan.loc[plan["pool"] != "", "pool"]) != {stage}:
+        raise AssertionError(f"a control outside the {stage} pool was planned")
+    if plan["cell_id"].duplicated().any():
+        raise AssertionError("a cell was planned twice")
+
+    report = {
+        "stage": stage,
+        "with_truth": with_truth,
+        "batches": {line: len(b) for line, b in batches.items()},
+        "genes": len(chosen),
+        "genes_dropped_for_lack_of_cells": len(dropped),
+        "cells": {role: int((plan["role"] == role).sum()) for role in ("input", "truth", "query", "control_prompt")},
+        "stage_genes": chosen,
     }
     return plan, report
 
@@ -200,15 +282,7 @@ def load_xatlas(obs_sources, split_dir, data: str, gene_metadata: pd.DataFrame, 
     `split_dir` holds genes.csv, controls.csv.gz and split.json, and `data` is a directory of
     the batch files or hf://datasets/Xaira-Therapeutics/X-Atlas-Orion/data.
     """
-    split_dir = Path(split_dir)
-    settings = json.loads((split_dir / "split.json").read_text())["settings"]
-    if {source_line, target_line} - set(settings["lines"]):
-        raise ValueError(f"the split covers {settings['lines']}, not {source_line} and {target_line}")
-    control_label = settings["control_label"]
-    genes = pd.read_csv(split_dir / "genes.csv", index_col="gene", keep_default_na=False)
-    controls = pd.read_csv(split_dir / "controls.csv.gz", dtype=str)
-    obs = read_metadata(obs_sources, gene_col="gene_target", batch_col="sample", cell_id_col="cell_barcode")
-
+    control_label, genes, controls, obs = _read_split(split_dir, obs_sources, source_line, target_line)
     plan, report = plan_cells(obs, genes, controls, source_line, target_line, control_label, subset)
     columns = vocabulary_columns(gene_metadata, vocab, aliases)
     report["vocabulary_genes_covered"] = int(len(set(columns[columns >= 0])))
@@ -233,3 +307,59 @@ def load_xatlas(obs_sources, split_dir, data: str, gene_metadata: pd.DataFrame, 
                              target=plan["gene"].to_numpy(dtype=str))
     check_split(cell_data, split)
     return {"data": cell_data, "split": split, "library": library, "plan": plan, "report": report}
+
+
+def _read_split(split_dir, obs_sources, source_line: str, target_line: str) -> tuple:
+    """(control label, genes.csv, controls.csv.gz, per-cell metadata) of a split directory."""
+    split_dir = Path(split_dir)
+    settings = json.loads((split_dir / "split.json").read_text())["settings"]
+    if {source_line, target_line} - set(settings["lines"]):
+        raise ValueError(f"the split covers {settings['lines']}, not {source_line} and {target_line}")
+    genes = pd.read_csv(split_dir / "genes.csv", index_col="gene", keep_default_na=False)
+    controls = pd.read_csv(split_dir / "controls.csv.gz", dtype=str)
+    obs = read_metadata(obs_sources, gene_col="gene_target", batch_col="sample", cell_id_col="cell_barcode")
+    return settings["control_label"], genes, controls, obs
+
+
+def load_stage(obs_sources, split_dir, data: str, gene_metadata: pd.DataFrame, vocab, source_line: str,
+               target_line: str, stage: str, subset: Subset = Subset(), with_truth: bool = False, aliases=None,
+               plan_only: bool = False, log=print) -> dict:
+    """{"cells", "plan", "report"}: one stage's cells for prediction (StageCells), which cell each
+    row is (plan: cell_id, line, gene, batch, pool, role) and a summary. Arguments as for
+    load_xatlas; `stage` and `with_truth` as for plan_stage. With plan_only, no batch file is
+    read and only "plan" and "report" are returned."""
+    control_label, genes, controls, obs = _read_split(split_dir, obs_sources, source_line, target_line)
+    plan, report = plan_stage(obs, genes, controls, source_line, target_line, control_label, stage, subset,
+                              with_truth=with_truth)
+    columns = vocabulary_columns(gene_metadata, vocab, aliases)
+    report["vocabulary_genes_covered"] = int(len(set(columns[columns >= 0])))
+    report["batch_files_to_read"] = int(plan["batch"].nunique())
+    log("[cellline] stage plan: " + json.dumps({k: v for k, v in report.items() if k != "stage_genes"}))
+    if plan_only:
+        return {"plan": plan, "report": report}
+
+    counts, library = load_counts(plan, data, columns, len(vocab), log=log)
+    role = plan["role"].to_numpy(dtype=str)
+
+    def by_gene(which):
+        rows = np.flatnonzero(role == which)
+        groups = plan.iloc[rows].groupby("gene", sort=True).indices
+        return {gene: rows[positions] for gene, positions in groups.items()}
+
+    cells = StageCells(
+        stage=stage,
+        source_line=source_line,
+        target_line=target_line,
+        control_label=control_label,
+        counts=counts,
+        library=np.asarray(library, dtype=float),
+        genes=list(vocab),
+        line=plan["line"].to_numpy(dtype=str),
+        target=plan["gene"].to_numpy(dtype=str),
+        inputs=by_gene("input"),
+        query_controls=np.flatnonzero(role == "query"),
+        source_controls=np.flatnonzero(role == "control_prompt"),
+        truth=by_gene("truth") if with_truth else None,
+    )
+    check_stage(cells)
+    return {"cells": cells, "plan": plan, "report": report}
