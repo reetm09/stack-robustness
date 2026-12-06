@@ -101,7 +101,17 @@ steps.
 - the split in `splits/xatlas_orion/`;
 - the batch files: either a local copy of the release's `data/` folder, or
   `hf://datasets/Xaira-Therapeutics/X-Atlas-Orion/data`, which streams only the files a run
-  needs (0.3–0.5 GB each).
+  needs (0.3–0.5 GB each);
+- HGNC's public gene table `hgnc_complete_set.txt`, for `--hgnc`.
+
+**Always pass `--hgnc`,** to training and prediction alike. Some X-Atlas genes carry newer
+symbols than STACK's vocabulary (AARS1 there, AARS in the vocabulary). Without `--hgnc` they
+match nothing, so those vocabulary genes are 0 in every cell. With it, each X-Atlas gene is
+looked up by Ensembl ID in HGNC's table and renamed when exactly one of its current, previous
+or alias symbols is in the vocabulary (`stack_robustness.genes.vocabulary_aliases`, as for
+Norman). `plan.json` reports the renames as `"aliases"`; 0 means `--hgnc` was not given. A
+check on the release (Soo, 5 Dec) found 255 renames: 14,955 of the 15,012 vocabulary genes are
+measured, instead of 14,700 without renaming.
 
 **Code:** until Andrew's code reaches `main`, put his branch next to this one and add it to
 `PYTHONPATH`. The run also imports scanpy and scikit-learn through his shared package.
@@ -122,6 +132,7 @@ python -m stack_cellline.run --plan-only \
     --obs HEK293T=<obs_dir>/HEK293T_obs.parquet HCT116=<obs_dir>/HCT116_obs.parquet \
     --split cellline/splits/xatlas_orion \
     --data hf://datasets/Xaira-Therapeutics/X-Atlas-Orion/data \
+    --hgnc <dir>/hgnc_complete_set.txt \
     --train-genes 50 --val-genes 10 --max-cells-per-gene 256 --max-controls 2000 \
     --batches-per-line 10 \
     --out results/cellline/first_run
@@ -205,10 +216,13 @@ genes are the same. Use `--stage test` only for the final scoring.
 ```bash
 python -m stack_cellline.predict --stage val \
     --arm frozen fine=results/cellline/run0/adapter_best.pt \
-    <the same data options as stack_cellline.run> \
+    <the same data options as stack_cellline.run, including --hgnc> \
     --val-genes 10 --max-cells-per-gene 256 --max-controls 2000 --batches-per-line 10 \
     --out results/cellline/run0/predict_val
 ```
+
+Predictions cover all 15,012 vocabulary genes. Vocabulary genes that X-Atlas does not measure
+are 0 in every cell, so they have no true values: leave them out when scoring.
 
 It writes `plan.json`, `predict.json` (settings, cost, the query cells) and one
 `predictions_<arm>.npz` per arm (`load_predictions`). For each gene, STACK generates the query
