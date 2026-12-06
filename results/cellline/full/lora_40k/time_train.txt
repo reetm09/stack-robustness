@@ -1,0 +1,23 @@
+	Command being timed: "python -m stack_cellline.run --checkpoint ~/CS282/data/raw/stack/bc_large_aligned.ckpt --vocab ~/CS282/data/raw/stack/basecount_1000per_15000max.pkl --gene-metadata ~/CS282/data/xatlas_orion_meta/metadata/gene_metadata.parquet --obs HEK293T=~/CS282/data/xatlas_orion_obs/HEK293T_obs.parquet HCT116=~/CS282/data/xatlas_orion_obs/HCT116_obs.parquet --split cellline/splits/xatlas_orion --data /mnt/sdc/<user>/xatlas_orion/data --hgnc ~/CS282/data/raw/hgnc/hgnc_complete_set.txt --max-cells-per-gene 256 --max-controls 2000 --val-genes 200 --steps 40000 --val-every 2000 --scope all_cross_cell --lr 3e-4 --reveal prompt --freeze-cls --out results/cellline/full/lora_40k"
+	User time (seconds): 15342.41
+	System time (seconds): 8735.45
+	Percent of CPU this job got: 102%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 6:32:38
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 484301060
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 10188
+	Minor (reclaiming a frame) page faults: 1415828096
+	Voluntary context switches: 460978
+	Involuntary context switches: 653754
+	Swaps: 0
+	File system inputs: 12745656
+	File system outputs: 42312
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
