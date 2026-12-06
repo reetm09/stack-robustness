@@ -119,7 +119,7 @@ this is `cells.library`). Predictions, MLP targets and the scorer all use this s
 
 The scripts call the team's code (`stack_cellline` on branch `stephen` @ `7bfb8d0`, and Andrew's
 `stack_ttt` / `stack_robustness`), which is not included here. Scripts are deliberately without comments.
-The data path in `common.sh` has the username replaced by `<user>`.
+The data directory in `common.sh` is read from the `XATLAS_DATA` environment variable.
 
 ## 7. Run status (2026-12-06, UTC)
 
