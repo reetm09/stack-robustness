@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from stack_compositional.report import (
-    LATEX_COLUMNS, MARKDOWN_COLUMNS, latex_table, markdown_table, subset_pairs, summary,
+    LATEX_COLUMNS, MARKDOWN_COLUMNS, ROWS, latex_table, markdown_table, subset_pairs, summary,
 )
 
 PAIRS = ["A+B", "C+D", "X+Y", "Z+W"]
@@ -64,14 +64,14 @@ def test_tables_mark_missing_and_best(scores):
     tex = latex_table(summary(scores, "stack_genes", LATEX_COLUMNS))
     assert r"\label{tab:composition_results}" in tex
     assert r"\textbf{0.815}" in tex
-    assert tex.count(r"\\") == 7  # header + 6 model rows
+    assert tex.count(r"\\") == 1 + len(ROWS)  # header + model rows
 
 
 def test_empty_scores_give_all_dashes():
     empty = long_table([])
     tex = latex_table(summary(empty, "stack_genes", LATEX_COLUMNS))
     assert "textbf" not in tex
-    assert tex.count("--") == 6 * len(LATEX_COLUMNS)
+    assert tex.count("--") == len(ROWS) * len(LATEX_COLUMNS)
 
 
 def test_summary_filters_by_truth_mode_and_reads_old_files_as_halves(scores):

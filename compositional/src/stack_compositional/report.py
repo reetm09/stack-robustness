@@ -37,6 +37,7 @@ ROWS = [
     ("Additive baseline", "additive"),
     ("Weighted prediction", "weighted"),
     ("Ridge regression", "ridge"),
+    ("STACK embedding + ridge", "stack_embed_ridge"),
     ("STACK frozen", "stack_frozen"),
     ("STACK fine-tuned", "stack_finetuned"),
     ("STACK, both orders", "stack_both"),
