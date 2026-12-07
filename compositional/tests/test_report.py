@@ -45,14 +45,14 @@ def test_subsets_partition_the_pairs(scores):
 def test_summary_takes_medians_on_one_panel(scores):
     table = summary(scores, "stack_genes", LATEX_COLUMNS)
     assert table.loc["Additive baseline", "Pearson"] == pytest.approx(0.815)
-    assert table.loc["STACK frozen", "MSE"] == pytest.approx(0.003)
+    assert table.loc["STACK frozen (A→B)", "MSE"] == pytest.approx(0.003)
     assert np.isnan(table.loc["Ridge regression", "Pearson"])  # not run
     assert np.isnan(table.loc["Additive baseline", "Residual Pearson"])  # metric absent
 
 
 def test_summary_restricts_to_subset(scores):
     table = summary(scores, "stack_genes", LATEX_COLUMNS, "non-additive", groups=GROUPS)
-    assert table.loc["STACK frozen", "MSE"] == pytest.approx(0.002)
+    assert table.loc["STACK frozen (A→B)", "MSE"] == pytest.approx(0.002)
 
 
 def test_tables_mark_missing_and_best(scores):
@@ -141,3 +141,28 @@ def test_stale_warning(tmp_path):
     assert warning and fp in warning and "Rewrite" in warning
     headline.write_text("# Headlines without a fingerprint\n")
     assert "(unknown)" in stale_warning(headline, fp)
+
+
+def test_archive_snapshot_keeps_each_version(tmp_path):
+    from stack_compositional.report import archive_snapshot, results_fingerprint
+
+    (tmp_path / "s_all").mkdir()
+    (tmp_path / "s_all" / "scores.csv").write_text("model,value\na,1\n")
+    (tmp_path / "EVAL.md").write_text("v1")
+    first = archive_snapshot(tmp_path, {"EVALUATION.md": tmp_path / "EVAL.md"}, note="one")
+    assert first.name == results_fingerprint(tmp_path) == results_fingerprint(first / "scores")
+    assert (first / "EVALUATION.md").read_text() == "v1"
+    (tmp_path / "s_all" / "scores.csv").write_text("model,value\na,2\n")
+    second = archive_snapshot(tmp_path, note="two")
+    assert second != first and (first / "scores/s_all/scores.csv").read_text().endswith("a,1\n")
+    assert sorted(p.name for p in (tmp_path / "archive").iterdir()) == sorted([first.name, second.name])
+    assert results_fingerprint(tmp_path) == second.name  # the archive folder does not change the fingerprint
+
+
+def test_latex_rows_render_arrows():
+    import pandas as pd
+    from stack_compositional.report import latex_table
+
+    table = pd.DataFrame({"Pearson": [0.5], "MSE": [0.01], "wMSE": [0.02], "Residual Pearson": [0.1]},
+                         index=["STACK frozen (A→B)"])
+    assert r"STACK frozen (A$\to$B)" in latex_table(table) and "→" not in latex_table(table)

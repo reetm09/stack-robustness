@@ -17,6 +17,11 @@ Every model is graded two ways: against half of each pair's cells (main) and aga
 
 Technical details:
 - Reads `results/compositional/<split>/scores.csv`. Missing splits show as "--".
+- **Archive (reproducibility):** every run also copies the scores it read, EVALUATION.md and the
+  tables into `results/compositional/archive/<fingerprint>/` (`report.archive_snapshot`; MANIFEST.json
+  records the date and git commit). To rebuild any earlier version:
+  `python scripts/make_table.py --results ../results/compositional/archive/<fingerprint>/scores
+  --markdown /tmp/EVALUATION.md --latex-dir /tmp/tables`.
 - Each value is the median over held-out pairs of one metric on one panel and truth mode.
 - S-gene: the mean over seeds of the per-seed medians, so each seed counts equally. Categories
   come from `splits/compositional/s_gene_seed{k}[_val]_conditions.csv` (column `category`).
@@ -41,7 +46,7 @@ from pathlib import Path
 import pandas as pd
 
 from stack_compositional.report import (
-    CATEGORIES, FINGERPRINT_PREFIX, GROUPS_PATH, LATEX_COLUMNS, MARKDOWN_COLUMNS, REFERENCE_ROWS, ROWS, TRANSFER_ROWS, latex_table,
+    CATEGORIES, FINGERPRINT_PREFIX, archive_snapshot, GROUPS_PATH, LATEX_COLUMNS, MARKDOWN_COLUMNS, REFERENCE_ROWS, ROWS, TRANSFER_ROWS, latex_table,
     load_groups, markdown_table, results_fingerprint, seed_mean, stale_warning, summary, with_truth,
 )
 
@@ -51,8 +56,20 @@ RESULTS = REPO / "results" / "compositional"
 SPLITS_DIR = REPO / "splits" / "compositional"
 MAIN, APPENDIX = "hvg2000", "stack_genes"
 SEEDS = range(5)
-SALL_ROWS = ROWS[:1] + TRANSFER_ROWS + ROWS[1:] + REFERENCE_ROWS
+# Frozen STACK in detail (S-all and S-shared): the other prompt order, and the raw output (D3: raw is
+# reported next to diff). "A→B" = the pair as listed, A's cells are the prompt and B's the query.
+STACK_DETAIL_ROWS = [("STACK frozen (B→A)", "stack_frozen_ba"), ("STACK frozen, raw output (A→B)", "stack_frozen_raw")]
+
+
+def with_raw(rows: list) -> list:
+    """`rows` with STACK_DETAIL_ROWS right after "STACK frozen (A→B)"."""
+    i = [m for _, m in rows].index("stack_frozen")
+    return rows[: i + 1] + STACK_DETAIL_ROWS + rows[i + 1:]
+
+
+SALL_ROWS = with_raw(ROWS[:1] + TRANSFER_ROWS + ROWS[1:] + REFERENCE_ROWS)
 MD_ROWS = ROWS + REFERENCE_ROWS
+SSHARED_ROWS = with_raw(MD_ROWS)
 EMPTY = pd.DataFrame(columns=["panel", "model", "perturbation", "metric", "value", "gap_closed", "truth"])
 GROUP_TITLES = {"all": "All held-out pairs", "non-additive": "Non-additive pairs", "additive": "Additive pairs",
                 "buffering/synergy": "Buffering/synergy pairs", "interaction": "Interaction pairs"}
@@ -114,7 +131,7 @@ cells only. The appendix repeats the key tables on the full STACK gene panel (11
 
 
 def read_scores(split: str) -> pd.DataFrame | None:
-    path = RESULTS / split / "scores.csv"
+    path = RESULTS / split / "scores.csv"  # RESULTS may be replaced by --results
     return with_truth(pd.read_csv(path)) if path.exists() else None
 
 
@@ -156,12 +173,20 @@ def subset_list(pairs, subset, groups):
 
 
 def main() -> None:
+    global RESULTS
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--markdown", type=Path, default=HERE / "EVALUATION.md")
     parser.add_argument("--latex-dir", type=Path, default=HERE / "tables")
     parser.add_argument("--groups", type=Path, default=GROUPS_PATH)
     parser.add_argument("--headline", type=Path, default=HERE / "HEADLINE.md")
+    parser.add_argument("--results", type=Path, default=RESULTS,
+                        help="folder with <split>/scores.csv; e.g. results/compositional/archive/<fingerprint>/scores "
+                             "to rebuild an earlier version (then also pass --markdown and --latex-dir)")
+    parser.add_argument("--no-archive", action="store_true",
+                        help="do not snapshot the scores and the generated files into results/compositional/archive/")
     args = parser.parse_args()
+    RESULTS = args.results.resolve()
+    rebuilding = RESULTS != (REPO / "results" / "compositional").resolve()
 
     groups = load_groups(args.groups)
     names = ["s_all", "s_shared"] + [f"s_gene_seed{k}{v}" for k in SEEDS for v in ("", "_val")]
@@ -281,7 +306,7 @@ def main() -> None:
         parts.append(f"## {tag} S-shared, {heading}\n")
         for subset in ("all", "non-additive"):
             parts.append(block(tag, "S-shared", GROUP_TITLES[subset], [scores["s_shared"]], [pairs_of("s_shared")],
-                               MAIN, subset, truth, MD_ROWS))
+                               MAIN, subset, truth, SSHARED_ROWS))
 
     # 5. Appendix
     parts.append('<a id="5-appendix"></a>\n\n# 5. Appendix — full STACK gene panel (11,789 genes)\n\n'
@@ -296,7 +321,7 @@ def main() -> None:
         ("5c.", "S-gene validation", [("all validation pairs", "all")],
          lambda: gene_split("_val", None, APPENDIX), MD_ROWS),
         ("5d.", "S-shared", [("all held-out pairs", "all")],
-         lambda: ([scores["s_shared"]], [pairs_of("s_shared", APPENDIX)]), MD_ROWS),
+         lambda: ([scores["s_shared"]], [pairs_of("s_shared", APPENDIX)]), SSHARED_ROWS),
     ]
     for tag, name, subsets, data, rows in appendix:
         parts.append(f"## {tag} {name}, full STACK gene panel\n")
@@ -312,7 +337,7 @@ def main() -> None:
     # --- LaTeX -----------------------------------------------------------------------------------
     args.latex_dir.mkdir(parents=True, exist_ok=True)
     note_gene = "mean over 5 seeds of the per-seed median; 2,000 HVG panel."
-    sall_rows = ROWS[:1] + TRANSFER_ROWS + ROWS[1:]
+    sall_rows = with_raw(ROWS[:1] + TRANSFER_ROWS + ROWS[1:])
     latex = [
         ("composition_results.tex", table_for(*gene_split("", None), MAIN, LATEX_COLUMNS, "all", "halves", ROWS,
                                               groups), "halves", None, "S-gene test (held-out genes), " + note_gene),
@@ -327,7 +352,7 @@ def main() -> None:
          "halves", "tab:composition_results_sgene_val",
          "S-gene validation (for choosing settings only), " + note_gene),
         ("composition_results_sshared.tex", table_for([scores["s_shared"]], [pairs_of("s_shared")], MAIN,
-                                                      LATEX_COLUMNS, "all", "halves", ROWS, groups),
+                                                      LATEX_COLUMNS, "all", "halves", with_raw(ROWS), groups),
          "halves", "tab:composition_results_sshared",
          "S-shared (the team's 26 random test pairs); 2,000 HVG panel."),
         ("composition_results_stackgenes.tex", table_for(*gene_split("", None, APPENDIX), APPENDIX, LATEX_COLUMNS,
@@ -340,7 +365,12 @@ def main() -> None:
         print(f"wrote   {args.latex_dir / name}")
 
     print(f"results fingerprint {fingerprint}")
-    warning = stale_warning(args.headline, fingerprint)
+    if not rebuilding and not args.no_archive:
+        files = {"EVALUATION.md": args.markdown} | {f"tables/{name}": args.latex_dir / name for name, *_ in latex}
+        out = archive_snapshot(RESULTS, files, note="make_table.py")
+        print(f"archived {out.relative_to(REPO)} (scores, EVALUATION.md, tables; rebuild with --results "
+              f"{(out / 'scores').relative_to(REPO)})")
+    warning = None if rebuilding else stale_warning(args.headline, fingerprint)
     if warning:
         print(warning)
 

@@ -23,5 +23,5 @@ if [ "$DRY" = "--dry-run" ]; then echo "CUDA_VISIBLE_DEVICES=$GPU ${CMD[*]}"; ex
 require_files "$STACK_CKPT" "$STACK_VOCAB" "$NORMAN_H5AD" "$CONTEXTS/s_all_halves.npz"
 mkdir -p "$OUT"
 echo "== smoke start $(date) on GPU $GPU"
-/usr/bin/time -v -o "$OUT/time.txt" "${CMD[@]}" 2>&1 | grep -v UserWarning | tee "$LOGS/stack_smoke.log"
+/usr/bin/time -v -o "$OUT/time.txt" "${CMD[@]}" 2>&1 | grep --line-buffered -v -E "UserWarning|ad.concat|organism. column" | tee "$LOGS/stack_smoke.log"
 echo "== smoke done $(date)"

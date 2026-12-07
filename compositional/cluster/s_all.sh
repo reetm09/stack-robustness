@@ -30,6 +30,6 @@ for run in "${RUNS[@]}"; do
   require_files "$STACK_CKPT" "$STACK_VOCAB" "$NORMAN_H5AD" "$CONTEXTS/${split}_halves.npz"
   mkdir -p "$out"
   echo "== $split start $(date) on GPU $GPU"
-  /usr/bin/time -v -o "$out/time.txt" "${cmd[@]}" 2>&1 | grep -v UserWarning | tee "$LOGS/stack_$split.log"
+  /usr/bin/time -v -o "$out/time.txt" "${cmd[@]}" 2>&1 | grep --line-buffered -v -E "UserWarning|ad.concat|organism. column" | tee "$LOGS/stack_$split.log"
   echo "== $split done $(date)"
 done

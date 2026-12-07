@@ -136,6 +136,9 @@ def main() -> None:
     parser.add_argument("--splits", nargs="+", default=list(SPLITS), choices=list(SPLITS))
     parser.add_argument("--workers", type=int, default=8)
     args = parser.parse_args()
+    from stack_compositional.report import archive_snapshot
+
+    print(f"archived the current scores first: {archive_snapshot(RESULTS, note='before score_cpu.py')}", flush=True)
     start = time.time()
     print(f"[{0:5.0f}s] {len(args.splits)} splits on {args.workers} workers", flush=True)
 

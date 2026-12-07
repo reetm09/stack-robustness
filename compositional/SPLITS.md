@@ -104,6 +104,37 @@ Every seed passed within 1–3 draws; validation within 1–10. Non-additive tes
 19, 17, 11, mostly in "unseen 1/2". Interaction pairs are 0–1 per category outside "unseen 1/2", too
 few to report per category, so the interaction table pools categories.
 
+**Why these numbers** (added 2026-12-07)
+
+*In short:* the split sizes are not targets. They follow from one rule (hold out a set of genes,
+and every pair that contains one goes to test), plus two minimum-size checks.
+
+*Technical details:*
+- **Test size is an outcome.** Every pair containing a gene in G must be in test, or the model
+  would see that gene in training. How many pairs that is depends on how connected the held-out
+  genes are in Norman's pair graph (hub genes such as CEBPE or IRF1 pull in many). That gives
+  45–49 test pairs and 82–86 training pairs (63–66%) per seed.
+- **Categories (seen 2/2, unseen 1/2, unseen 2/2)** follow the GEARS benchmark convention
+  (Roohani et al. 2023), on the same Norman data. The fraction of genes held out (15%) is our
+  choice. TODO: check whether GEARS uses the same fraction before citing it as theirs.
+- **"At least 5 test pairs per category"** is our design choice. Results are reported per
+  category, and a median over fewer than 5 pairs is not meaningful.
+- **"At least 60% of pairs left for training"** is our design choice. It ensures the supervised
+  methods and fine-tuning have enough pairs to learn from.
+- **Redraws use counts only.** A seed is redrawn only when a count check fails, never because of
+  any model's results, so redrawing cannot make the test set easier for one method.
+- **Validation is built the same way inside the training pairs** (a second set of 8–9 held-out
+  genes). It therefore has the same mix of categories as test, and settings are chosen for the
+  same kind of generalization that test measures. The cost: during the validation sweep, models
+  train on 50–54 pairs (61–66% of the seed's training pairs), not 82–86.
+- **Limitations to state in the write-up:**
+  - some categories sit at the minimum (seed 0 validation seen 2/2 = 5; seed 4 test unseen 2/2 = 5);
+  - sweep training sets are close to the 60% floor;
+  - unseen 1/2 is about 60% of test pairs, so pooled numbers mostly reflect it, which is why
+    results are reported per category;
+  - five seeds with the median and a paired bootstrap CI show how much results depend on which
+    genes were drawn.
+
 ### S-order — order shortcut check (optional, Q3/Q5)
 - Fine-tune STACK only on order A→B (alphabetically first gene as the prompt).
 - Evaluate B→A on training doubles and on S-gene test doubles.

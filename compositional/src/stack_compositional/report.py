@@ -38,9 +38,9 @@ ROWS = [
     ("Weighted prediction", "weighted"),
     ("Ridge regression", "ridge"),
     ("STACK embedding + ridge", "stack_embed_ridge"),
-    ("STACK frozen", "stack_frozen"),
+    ("STACK frozen (A→B)", "stack_frozen"),
     ("STACK fine-tuned", "stack_finetuned"),
-    ("STACK, both orders", "stack_both"),
+    ("STACK, mean of both orders", "stack_both"),
 ]
 # Positive controls, shown in the Markdown tables as reference lines (they exist only in
 # halves mode: with all cells used as truth there is no second half left to act as a duplicate).
@@ -174,7 +174,8 @@ def latex_table(table: pd.DataFrame, columns=LATEX_COLUMNS, truth: str = "halves
     truth_text = ("Scored against a random half of each pair's cells (the other half is the technical "
                   "duplicate)." if truth == "halves" else "Scored against all cells of each pair.")
     header = " & ".join(["Model"] + [c.label for c in columns]) + r" \\"
-    body = "\n".join(f"        {row:<22}& " + " & ".join(vals) + r" \\" for row, vals in cells.items())
+    body = "\n".join(f"        {row.replace('→', r'$\to$'):<22}& " + " & ".join(vals) + r" \\"
+                     for row, vals in cells.items())
     return "\n".join([
         r"\begin{table}[t]",
         r"    \caption{Combinatorial perturbation prediction. Median over held-out double",
@@ -236,6 +237,54 @@ def results_fingerprint(results_dir) -> str:
         h.update(str(path.relative_to(results_dir)).encode())
         h.update(path.read_bytes())
     return h.hexdigest()[:12]
+
+
+ARCHIVE_DIRNAME = "archive"
+
+
+def archive_snapshot(results_dir, files: dict | None = None, note: str = "") -> Path:
+    """Copy every `<results_dir>/*/scores.csv` to `<results_dir>/archive/<fingerprint>/scores/`.
+
+    Each version of the results is kept under its fingerprint, so any earlier EVALUATION.md and
+    LaTeX table can be rebuilt with `make_table.py --results <that folder>/scores`. The copies keep
+    the same relative paths, so the snapshot's fingerprint equals the folder name. `files`
+    (name -> path) are copied next to it (e.g. EVALUATION.md, tables/*.tex). A snapshot that already
+    exists is not rewritten, except for `files`. Writes MANIFEST.json (date, git commit, splits, note).
+    """
+    import json
+    import shutil
+    import subprocess
+    from datetime import datetime, timezone
+
+    results_dir = Path(results_dir)
+    fingerprint = results_fingerprint(results_dir)
+    out = results_dir / ARCHIVE_DIRNAME / fingerprint
+    scores = sorted(results_dir.glob("*/scores.csv"))
+    if not (out / "scores").exists():
+        for path in scores:
+            target = out / "scores" / path.relative_to(results_dir)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, target)
+        assert results_fingerprint(out / "scores") == fingerprint, "archive copy does not match"
+    for name, path in (files or {}).items():
+        target = out / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, target)
+    manifest = out / "MANIFEST.json"
+    info = json.loads(manifest.read_text()) if manifest.exists() else {
+        "fingerprint": fingerprint, "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "splits": [p.parent.name for p in scores], "notes": []}
+    try:
+        commit = subprocess.run(["git", "-C", str(results_dir), "rev-parse", "--short", "HEAD"], capture_output=True,
+                                text=True).stdout.strip()
+        dirty = bool(subprocess.run(["git", "-C", str(results_dir), "status", "--porcelain"], capture_output=True,
+                                    text=True).stdout.strip())
+    except OSError:
+        commit, dirty = None, None
+    info["notes"].append({"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "git_commit": commit,
+                          "uncommitted_changes": dirty, "note": note, "files": sorted(files or {})})
+    manifest.write_text(json.dumps(info, indent=1))
+    return out
 
 
 def read_fingerprint(markdown_path) -> str | None:

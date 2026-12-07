@@ -25,9 +25,9 @@ Three one-time things, then a check:
 | `check.sh` | pre-flight check: env, model, data, contexts; no GPU, no data read |
 | `smoke.sh <gpu>` | step 6 smoke test: frozen STACK on 3 S-all pairs, both orders, quick score |
 | `s_all.sh <gpu>` | step 7: frozen STACK on S-all (131 pairs) + singles + embeddings, then S-shared |
+| `s_gene.sh mini\|sweep\|final <gpu> ["<seeds>"]` | step 8: fine-tuned STACK on S-gene (mini check, validation sweep, final test runs) |
 
-Both scripts accept `--dry-run`, which prints the command without running it. `s_gene.sh`
-(fine-tuning) comes with step 8.
+Every run script accepts `--dry-run` (as the last argument), which prints the commands without running them.
 
 ## Step by step
 
@@ -115,6 +115,43 @@ not 1,000× larger, and no errors. Send me `results/compositional/logs/stack_smo
 `results/compositional/stack/smoke/run.json`.
 
 Logs go to `results/compositional/logs/`, and outputs to `results/compositional/<split>/`.
+
+### 6. Fine-tuning on S-gene (step 8)
+
+**In short:** STACK is fine-tuned on each seed's training pairs, in both orders, to teach it the
+composition task. During the sweep it is graded on the validation pairs every 500 steps, and those
+grades pick the settings. Test pairs are predicted only once, at the very end. The full plan is in
+`compositional/STEP8_PLAN.md`.
+
+1. **Weights & Biases (optional):** run `wandb login` once. Runs go to project `stack-exp2`,
+   grouped as `mini`, `sweep_final_block`, `sweep_all_cross_cell` and so on. Set `WANDB=0` to
+   turn it off, or `WANDB_MODE=offline` to keep everything on the machine.
+2. **Mini run** (about 5 minutes; checks that training, validation and saving work with the real model):
+
+       bash compositional/cluster/s_gene.sh mini 7
+
+   What it should show:
+   - `check step 0` wMSE close to frozen STACK on the same pairs;
+   - the loss changing over the 20 steps;
+   - files in `results/compositional/stack/finetune/mini/`.
+
+   Send me `results/compositional/logs/finetune_mini_s_gene_seed0_val_final_block.log`.
+3. **Sweep** (10 runs: 5 seeds × 2 scopes, about 30 min each). Spread it over free GPUs, one tmux
+   window each:
+
+       bash compositional/cluster/s_gene.sh sweep 4 "0 1"
+       bash compositional/cluster/s_gene.sh sweep 5 "2 3"
+       bash compositional/cluster/s_gene.sh sweep 7 "4"
+
+   A stopped sweep can be restarted with the same command; finished runs are skipped.
+4. **Final** (only after the settings are chosen and `PROTOCOL.md` is frozen):
+
+       SCOPE=<scope> STOP_AT=<step> bash compositional/cluster/s_gene.sh final 4 "0 1 2 3 4"
+
+Outputs:
+- sweep: `results/compositional/stack/finetune/sweep/<split>_<scope>/` holds `val_curve.jsonl`,
+  `val_scores.csv`, `history.jsonl`, `adapter_step*.pt` and `run.json`;
+- final: `.../finetune/final/<split>_<scope>_stop<N>/` holds `finetuned.npz` and `scores.csv`.
 
 ## Technical details
 - `common.sh`:

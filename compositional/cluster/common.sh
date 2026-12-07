@@ -20,7 +20,7 @@
 #   README).
 
 ENV_NAME=${ENV_NAME:-stack-comp}
-CONDA_SH=${CONDA_SH:-$HOME/miniforge3/etc/profile.d/conda.sh}
+CONDA_SH="${CONDA_SH:-$(conda info --base)/etc/profile.d/conda.sh}"
 # Stop here (return 1 to the caller) if conda or the env is missing, instead of carrying on.
 if [ ! -f "$CONDA_SH" ]; then echo "conda not found at $CONDA_SH (set CONDA_SH)" >&2; return 1; fi
 # shellcheck disable=SC1090
@@ -33,7 +33,7 @@ cd "$REPO"
 export TORCH_DISABLE_NATIVE_JIT=1
 export PYTHONUNBUFFERED=1
 
-STACK_CKPT=${STACK_CKPT:-$REPO/data/raw/stack/bc_large_aligned.ckpt}
+STACK_CKPT=${STACK_CKPT:-$REPO/data/raw/stack/Stack-Large-Aligned/bc_large_aligned.ckpt}
 STACK_VOCAB=${STACK_VOCAB:-$REPO/data/raw/stack_vocab/basecount_1000per_15000max.pkl}
 NORMAN_H5AD=${NORMAN_H5AD:-$REPO/data/raw/norman/NormanWeissman2019_filtered.h5ad}
 CONTEXTS=${CONTEXTS:-$REPO/data/processed/compositional}

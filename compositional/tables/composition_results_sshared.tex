@@ -16,9 +16,11 @@
         Weighted prediction   & 0.906 & 0.00179 & 0.0164 & \textbf{0.288} \\
         Ridge regression      & 0.903 & \textbf{0.00148} & \textbf{0.0135} & 0.209 \\
         STACK embedding + ridge& -- & -- & -- & -- \\
-        STACK frozen          & -- & -- & -- & -- \\
+        STACK frozen (A$\to$B)& 0.667 & 0.00463 & 0.0821 & 0.203 \\
+        STACK frozen (B$\to$A)& 0.653 & 0.00421 & 0.0537 & 0.022 \\
+        STACK frozen, raw output (A$\to$B)& 0.103 & 0.06137 & 0.4591 & 0.084 \\
         STACK fine-tuned      & -- & -- & -- & -- \\
-        STACK, both orders    & -- & -- & -- & -- \\
+        STACK, mean of both orders& 0.834 & 0.00272 & 0.0522 & 0.267 \\
         \bottomrule
     \end{tabular}
 \end{table}

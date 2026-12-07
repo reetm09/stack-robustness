@@ -21,7 +21,7 @@
 set -euo pipefail
 
 ENV_NAME=${ENV_NAME:-stack-comp}
-CONDA_SH=${CONDA_SH:-$HOME/miniforge3/etc/profile.d/conda.sh}
+CONDA_SH="${CONDA_SH:-$(conda info --base)/etc/profile.d/conda.sh}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
 EXPECTED_TORCH="2.14.1+cu126"

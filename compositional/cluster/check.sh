@@ -17,6 +17,7 @@
 set -uo pipefail
 # shellcheck disable=SC1091
 source "$(dirname "$0")/common.sh" || { echo "check FAILED: environment not ready (see above)" >&2; exit 1; }
+CONDA_SH="${CONDA_SH:-$(conda info --base)/etc/profile.d/conda.sh}"
 
 ok=0
 say() { printf '%-8s %s\n' "$1" "$2"; }

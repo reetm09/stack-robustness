@@ -2,36 +2,54 @@
 
 > Hand-written companion to [`EVALUATION.md`](EVALUATION.md). It has the same sections and
 > tables, and each table gets an interpretation and one headline.
-> - results fingerprint: `e07a5296e6dd` · written 2026-12-06 from my run of the CPU baselines
->   (step 5).
-> - The STACK rows are still empty, so every statement here is about the simple methods. They set
->   the bar STACK will be compared against.
+> - results fingerprint: `31bb3e945612` · written 2026-12-07 from my runs: the CPU baselines
+>   (step 5, 2026-12-06) and frozen STACK on GPU2 (steps 6–7, 2026-12-07).
+> - STACK rows: frozen STACK on S-all and S-shared ("diff" output, fixed in advance; both prompt
+>   orders). Fine-tuned STACK (S-gene) is still running, so sections 2–3 are about the simple
+>   methods only.
+> - The previous version (fingerprint `e07a5296e6dd`, before STACK) is kept in
+>   `results/compositional/archive/e07a5296e6dd/`.
 > - `scripts/make_table.py` warns when the results change; rewrite this file when it does.
 
 ## Summary headline
 
-**Before STACK, simply adding the two single-gene effects is already a strong prediction for
-most pairs.** Its error is about 5× the noise ceiling (median wMSE 0.016 vs 0.003). The pairs that
-don't add up are where the simple fitted methods help:
-- on S-all's 33 non-additive pairs, shrinking the sum (`weighted`) cuts the error by 71%;
-- on S-gene's non-additive test pairs, ridge cuts it by 51%.
+**Frozen STACK does not combine two perturbations well.** On all 131 pairs it is about 4× worse
+than simply adding the two single-gene effects (median wMSE 0.061 vs 0.016), and no better than
+copying one gene's effect (0.052–0.056).
+- Averaging its two prompt orders helps (0.052). On the pairs that don't add up, that average
+  beats the plain sum (non-additive −34%, interaction −35%).
+- It still trails the simple shrunk sum (`weighted`). The average probably wins for the same reason
+  `weighted` does: averaging two predictions that each carry mostly one gene's effect gives
+  something smaller than the sum. The behavior fits (`behavior.csv`) can test this.
+- The adding baseline (about 5× the noise ceiling, 0.016 vs 0.003) stays the bar to beat;
+  fine-tuning (S-gene) is under way.
 
-The same shrinkage *hurts* the pairs that do add up, so neither fitted method clearly beats the
-plain sum overall. **The non-additive pairs are where STACK has to show its value.**
+Before STACK, the picture was: the plain sum is strong for most pairs; shrinking it (`weighted`)
+cuts the error by 71% on S-all's non-additive pairs, and ridge by 51% on S-gene's, but the same
+shrinkage hurts the pairs that do add up.
 
 ## All headlines
 
 **1 · S-all** (Q1–Q3, all 131 pairs, nothing trained on pairs) — [section](#1-s-all)
-- **1a all pairs:** a global shrink (`weighted`) ties the plain sum overall (0.0161 vs 0.0157):
-  the gains and losses cancel.
-- **1a non-additive:** shrinking the sum cuts the error by 71% on pairs that don't add up
-  (0.0501 → 0.0146).
-- **1a additive:** on pairs that add up, the plain sum is best, and shrinking makes it 40% worse.
-- **1a buffering/synergy:** these 23 pairs are where the sum is most wrong (0.052), and shrinking
-  halves that error.
-- **1a interaction:** even with 10 interaction pairs, shrinking halves the error, but every method
-  stays 5× above the noise floor.
-- **1b (all cells):** grading on all cells leaves every S-all ranking unchanged.
+- **1a all pairs:** frozen STACK (A→B) is 4× worse than the plain sum (0.061 vs 0.0157) and worse
+  than either one-gene reference. Averaging both orders gives 0.0515. A global shrink (`weighted`)
+  ties the plain sum (0.0161).
+- **1a non-additive:** averaging STACK's two orders cuts the sum's error by 34% (0.0501 → 0.0331)
+  and has the best residual Pearson (0.79), but shrinking the sum is still better (0.0146, −71%).
+- **1a additive:** on pairs that add up, STACK is 5× worse than the sum (0.0637 vs 0.0115);
+  shrinking makes the sum 40% worse.
+- **1a buffering/synergy:** the sum is most wrong here (0.052); the STACK average (0.044) lies
+  between the sum and `weighted` (0.025).
+- **1a interaction:** on the 10 interaction pairs, the STACK average comes close to `weighted`
+  (0.0130 vs 0.0102; the sum is 0.0201). It has the lowest MSE and the best residual Pearson
+  (0.66). Ten pairs, so indicative only.
+- **1a order:** the two orders give similar wMSE (0.061 vs 0.065), but residual Pearson falls from
+  0.18 (A→B) to 0.04 (B→A). A→B's 0.179 equals the query-only reference exactly, which suggests
+  frozen STACK mostly keeps the query and adds little of the prompt.
+- **1a raw output:** STACK's raw generated cells are far off (0.47, worse than predicting control,
+  0.19). Its prompt-independent shift must be removed ("diff") before STACK is usable at all.
+- **1b (all cells):** grading on all cells leaves every S-all ranking unchanged, STACK included
+  (A→B 0.0618, average 0.0507).
 
 **2 · S-gene test** (Q4–Q5, held-out genes) — [section](#2-s-gene-test)
 - **2a all test pairs:** no simple method beats the plain sum on new genes; ridge is 42% worse.
@@ -51,18 +69,21 @@ plain sum overall. **The non-additive pairs are where STACK has to show its valu
 - **3a unseen 2/2:** `weighted` is best (0.0087), the same direction as on test.
 
 **4 · S-shared** (team comparison, 26 pairs) — [section](#4-s-shared)
-- **4a all:** on the team's split, ridge is best (0.0135); on our harder splits it is not.
-- **4a non-additive:** with only 6 non-additive pairs, ridge leads, but this is too few to
-  conclude anything.
+- **4a all:** on the team's split, ridge is best (0.0135); on our harder splits it is not. Frozen
+  STACK (A→B, 0.082) is 5–6× worse than ridge and the sum; the order average gives 0.052. Here
+  B→A (0.054) beats A→B, the opposite of S-all, so which order wins depends on the pairs.
+- **4a non-additive:** with only 6 non-additive pairs, ridge leads (0.016) and the STACK average is
+  about 3× worse (0.051), but this is too few to conclude anything.
 - **4b (all cells):** grading on all cells leaves the S-shared rankings unchanged.
 
 **5 · Appendix, full STACK gene panel** — [section](#5-appendix)
 - **5a S-all:** on all genes the errors shrink and models look more alike, but the conclusions
-  hold.
+  hold. Frozen STACK still trails the sum (0.024 vs 0.007); on non-additive pairs the STACK average
+  ties it (0.0163 vs 0.0158).
 - **5b S-gene test:** on all genes `weighted` edges ahead of the plain sum, and ridge stays worst
   overall but best on non-additive pairs.
 - **5c S-gene validation:** the same as the main panel: ridge is about 2× worse.
-- **5d S-shared:** ridge is best on the team split on all genes too.
+- **5d S-shared:** ridge is best on the team split on all genes too; frozen STACK stays 3–4× worse.
 
 ---
 
@@ -82,6 +103,15 @@ plain sum overall. **The non-additive pairs are where STACK has to show its valu
     references (0.71 and 0.83 on S-all buffering pairs);
   - so a high residual Pearson does not by itself mean a model understood an interaction;
   - always compare it with the prompt-only and query-only rows.
+- **STACK rows:**
+  - "A→B" is the pair as listed: A's cells are the prompt, B's cells are the query that STACK
+    transforms; "B→A" swaps them;
+  - "mean of both orders" averages the two predictions;
+  - all are the "diff" output (query + generated with prompt − generated with a control prompt),
+    fixed in advance as the main output; "raw" is the generated cells as they are.
+- **Averaging is a kind of shrinking.** If each order mostly carries one gene's effect, their
+  average is smaller than the sum. So the order average can win on buffering pairs for the same
+  reason `weighted` does, without STACK having learned the interaction.
 
 ---
 
@@ -94,6 +124,7 @@ plain sum overall. **The non-additive pairs are where STACK has to show its valu
 | pairs graded | all 131 doubles |
 | training pairs | none; only `weighted`'s two weights are fitted, each fold's on the other 4 folds (it chose w = (0.7, 0.9) in every fold) |
 | not applicable | ridge and fine-tuned STACK |
+| frozen STACK | my run on GPU2, 2026-12-07 (`s_all.sh`; Stack-Large-Aligned); infer half of the single-gene cells; median of 2 draws |
 
 ## 1a. S-all, graded against half of the cells (main)
 
@@ -106,18 +137,31 @@ plain sum overall. **The non-additive pairs are where STACK has to show its valu
 | weighted | 0.0161 |
 | prompt only | 0.0522 |
 | query only | 0.0556 |
+| STACK frozen (A→B) | 0.0610 |
+| STACK frozen (B→A) | 0.0648 |
+| STACK, mean of both orders | 0.0515 |
+| STACK frozen, raw output (A→B) | 0.4695 |
 | duplicate (ceiling) | 0.0035 |
 
 **Interpretation:**
 - The plain sum is already good: about 4.5× the noise ceiling, and about 3× better than using only
   one gene's effect. So a model that "copies the prompt" or "keeps the query" would be clearly
   worse than adding.
+- **Frozen STACK is that kind of model.** In either order it is worse than both one-gene references
+  (0.061 and 0.065 vs 0.052 and 0.056), so it does not combine the two effects.
+- Its residual Pearson in the A→B order (0.179) equals the query-only reference exactly, and in
+  the B→A order it is near zero (0.04). STACK mostly keeps the query's own change and adds little of
+  the prompt's. `behavior.csv` (β_prompt, β_query per pair) can confirm this per pair.
+- Averaging the two orders helps (0.0515, Pearson 0.86), roughly matching the prompt-only
+  reference, but it is still 3× worse than the sum.
+- Raw generated cells (0.47) are worse than predicting control (0.19): without the "diff"
+  correction, STACK's output is dominated by a shift that does not depend on the prompt.
 - `weighted` (0.7·A + 0.9·B) ties the sum in the median. Its Pearson is the same (0.918 vs 0.917),
   because shrinking barely changes the pattern of changes, only their size.
 - Its residual Pearson (0.25) is only modestly above the query-only reference (0.18).
 
-**Headline:** a global shrink ties the plain sum overall; its gains and losses cancel (next three
-tables).
+**Headline:** frozen STACK is 4× worse than adding the two effects and no better than copying one;
+a global shrink ties the plain sum (its gains and losses cancel, next three tables).
 
 ### 1a. S-all · Non-additive pairs (33 pairs), halves
 **Key numbers (wMSE):**
@@ -128,6 +172,9 @@ tables).
 | weighted | 0.0146 |
 | prompt only | 0.0515 |
 | query only | 0.0497 |
+| STACK frozen (A→B) | 0.0585 |
+| STACK frozen (B→A) | 0.0664 |
+| STACK, mean of both orders | 0.0331 |
 | duplicate | 0.0025 |
 
 **Interpretation:**
@@ -135,20 +182,28 @@ tables).
   (all about 0.05).
 - Shrinking the sum cuts the error by 71%. Most "non-additive" pairs are mainly *weaker* than the
   sum (buffering), not doing something entirely new.
-- `weighted` is still about 6× the noise ceiling, so there is plenty of room left for STACK.
+- `weighted` is still about 6× the noise ceiling.
+- Frozen STACK in one order is no better than the sum (0.059 and 0.066). The order average beats
+  the sum by 34% (0.0331), with the lowest MSE (0.0019) and the best residual Pearson (0.79), but
+  `weighted` is still twice as good. See the averaging caveat in "How to read this file".
 
-**Headline:** shrinking the sum cuts the error by 71% on pairs that don't add up.
+**Headline:** shrinking the sum cuts the error by 71% on pairs that don't add up; the STACK order
+average cuts it by 34%.
 
 ### 1a. S-all · Additive pairs (98 pairs), halves
-**Key numbers (wMSE):** additive 0.0115 · weighted 0.0162 · duplicate 0.0037.
+**Key numbers (wMSE):** additive 0.0115 · weighted 0.0162 · STACK A→B 0.0637 · STACK B→A 0.0639 ·
+STACK mean of both orders 0.0549 · duplicate 0.0037.
 
 **Interpretation:**
 - For pairs that add up, the plain sum is about 3× the noise ceiling, and shrinking it makes it 40%
   worse.
 - Together with the previous table, this is the trade-off a single global weight faces: it can't
   help non-additive pairs without hurting additive ones.
+- Frozen STACK is 5× worse than the sum here, and averaging its orders barely helps (0.055). On the
+  pairs where adding is right, STACK's predictions are simply too far from the sum.
 
-**Headline:** on pairs that add up, the plain sum is best; shrinking makes it 40% worse.
+**Headline:** on pairs that add up, the plain sum is best; shrinking makes it 40% worse, and frozen
+STACK is 5× worse.
 
 ### 1a. S-all · Buffering/synergy pairs (23 pairs), halves
 **Key numbers:**
@@ -159,6 +214,9 @@ tables).
 | weighted | 0.0245 | 0.86 |
 | prompt only | 0.0522 | 0.71 |
 | query only | 0.0556 | 0.83 |
+| STACK frozen (A→B) | 0.0610 | 0.81 |
+| STACK frozen (B→A) | 0.0700 | 0.62 |
+| STACK, mean of both orders | 0.0442 | 0.81 |
 | duplicate | 0.0029 | — |
 
 **Interpretation:**
@@ -167,9 +225,12 @@ tables).
   match each pair's own dampening (each pair has its own c₁, c₂).
 - The residual Pearsons are all high, including for the one-gene references. That's the caveat
   above: here, residual Pearson rewards anything smaller than the sum.
+- The STACK order average (0.044) is between the sum and `weighted`; its high residual Pearson
+  (0.81) is no higher than the query-only reference's (0.83), so it is not evidence of an
+  understood interaction.
 
-**Headline:** these 23 pairs are where the sum is most wrong (0.052), and shrinking halves that
-error.
+**Headline:** these 23 pairs are where the sum is most wrong (0.052); shrinking halves that error,
+and the STACK order average recovers less than half as much (0.044).
 
 ### 1a. S-all · Interaction pairs (10 pairs), halves
 **Key numbers:**
@@ -180,6 +241,9 @@ error.
 | weighted | 0.0102 | — |
 | query only | 0.0389 | — |
 | prompt only | 0.0472 | 0.66 |
+| STACK frozen (A→B) | 0.0401 | 0.56 |
+| STACK frozen (B→A) | 0.0510 | 0.61 |
+| STACK, mean of both orders | 0.0130 | 0.82 |
 | duplicate | 0.0019 | — |
 
 **Interpretation:**
@@ -187,25 +251,28 @@ error.
   pair's own noise level, not by raw error, so these pairs are not "the worst" in absolute terms.
 - Shrinking still halves the error. The residual Pearson for `weighted` (0.59) is above the one-gene
   references (0.08 and 0.46), so part of the non-sum signal is caught.
+- The STACK order average does well here: 0.0130 (−35% vs the sum, close to `weighted`'s 0.0102),
+  the lowest MSE (0.0012) and the best residual Pearson (0.66, above both one-gene references,
+  0.08 and 0.46). Each order alone is worse than the sum (0.040, 0.051).
 - Only 10 pairs, so treat this as indicative.
 
-**Headline:** even on the 10 interaction pairs, shrinking halves the error, but every method stays
-5× above the noise floor.
+**Headline:** on the 10 interaction pairs, shrinking halves the error and the STACK order average
+comes close to it (0.013 vs 0.010); every method stays about 5× above the noise floor.
 
 ## 1b. S-all, graded against all cells (robustness)
 
 ### 1b. S-all · All held-out pairs (131 pairs), all cells
 **Key numbers (wMSE):** additive 0.0150 · weighted 0.0152 · prompt only 0.0552 · query only
-0.0573.
+0.0573 · STACK A→B 0.0618 · STACK B→A 0.0641 · STACK mean of both orders 0.0507.
 
 **Interpretation:** same order as in halves mode, and the values shift by under 0.001. The
 duplicate can't exist here ("n/a").
 
-**Headline:** grading on all cells doesn't change the S-all picture.
+**Headline:** grading on all cells doesn't change the S-all picture, STACK included.
 
 ### 1b. S-all · Non-additive pairs (33 pairs), all cells
 **Key numbers (wMSE):** additive 0.0439 · weighted 0.0146 · prompt only 0.0569 · query only
-0.0515.
+0.0515 · STACK A→B 0.0605 · STACK B→A 0.0641 · STACK mean of both orders 0.0313.
 
 **Interpretation:** the gain from shrinking holds (about two-thirds lower error). The sum's error drops a little with less
 noise in the truth (−0.006).
@@ -213,27 +280,30 @@ noise in the truth (−0.006).
 **Headline:** the shrinkage gain on non-additive pairs holds on all cells.
 
 ### 1b. S-all · Additive pairs (98 pairs), all cells
-**Key numbers (wMSE):** additive 0.0116 · weighted 0.0153.
+**Key numbers (wMSE):** additive 0.0116 · weighted 0.0153 · STACK A→B 0.0660 · STACK mean of both
+orders 0.0560.
 
 **Interpretation:** the cost of shrinking additive pairs is the same as in halves mode.
 
 **Headline:** the plain sum stays best on additive pairs on all cells.
 
 ### 1b. S-all · Buffering/synergy pairs (23 pairs), all cells
-**Key numbers (wMSE):** additive 0.0483 · weighted 0.0210 · the one-gene references about 0.057.
+**Key numbers (wMSE):** additive 0.0483 · weighted 0.0210 · the one-gene references about 0.057 ·
+STACK A→B 0.0617 · STACK mean of both orders 0.0412.
 
 **Interpretation:** unchanged ranking. Shrinking still roughly halves the error.
 
 **Headline:** the buffering result is unchanged on all cells.
 
 ### 1b. S-all · Interaction pairs (10 pairs), all cells
-**Key numbers (wMSE):** additive 0.0213 · weighted 0.0106 · query only 0.0397 · prompt only 0.0537.
+**Key numbers (wMSE):** additive 0.0213 · weighted 0.0106 · query only 0.0397 · prompt only 0.0537 ·
+STACK A→B 0.0409 · STACK mean of both orders 0.0132.
 
 **Interpretation:** unchanged ranking, still only 10 pairs.
 
 **Headline:** the interaction result is unchanged on all cells.
 
-**Section 1b headline:** grading on all cells leaves every S-all ranking unchanged.
+**Section 1b headline:** grading on all cells leaves every S-all ranking unchanged, STACK included.
 
 ---
 
@@ -424,20 +494,27 @@ is on this category.
 ## 4a. S-shared, graded against half of the cells (main)
 
 ### 4a. S-shared · All held-out pairs (26 pairs), halves
-**Key numbers (wMSE):** additive 0.0153 · weighted 0.0164 · ridge 0.0135 · duplicate 0.0037.
+**Key numbers (wMSE):** additive 0.0153 · weighted 0.0164 · ridge 0.0135 · STACK A→B 0.0821 ·
+STACK B→A 0.0537 · STACK mean of both orders 0.0522 · STACK raw (A→B) 0.4591 · duplicate 0.0037.
 
 **Interpretation:**
 - These reproduce the November numbers.
 - Ridge is best here (−12%). It has the most training pairs (105), and these random test pairs
   mostly involve genes already seen.
 - That's a different picture from S-gene, which shows why we built the harder splits.
+- Frozen STACK is 5–6× worse than ridge in the A→B order (0.082). Here B→A (0.054) is much better
+  than A→B, the opposite of S-all, so neither order is reliably better. The order average (0.052)
+  matches S-all's.
 
-**Headline:** on the team's split ridge is best (0.0135), but not on our harder splits.
+**Headline:** on the team's split ridge is best (0.0135), but not on our harder splits; frozen
+STACK is 4–6× worse.
 
 ### 4a. S-shared · Non-additive pairs (6 pairs), halves
-**Key numbers (wMSE):** additive 0.0196 · weighted 0.0198 · ridge 0.0164.
+**Key numbers (wMSE):** additive 0.0196 · weighted 0.0198 · ridge 0.0164 · STACK A→B 0.0673 ·
+STACK B→A 0.0578 · STACK mean of both orders 0.0511.
 
-**Interpretation:** ridge is ahead, but with only 6 pairs a single pair can flip the result.
+**Interpretation:** ridge is ahead and frozen STACK is about 3× worse, but with only 6 pairs a single
+pair can flip the result.
 
 **Headline:** with only 6 non-additive pairs, ridge leads, but this is too few to conclude
 anything.
@@ -445,14 +522,16 @@ anything.
 ## 4b. S-shared, graded against all cells (robustness)
 
 ### 4b. S-shared · All held-out pairs (26 pairs), all cells
-**Key numbers (wMSE):** additive 0.0151 · weighted 0.0155 · ridge 0.0122.
+**Key numbers (wMSE):** additive 0.0151 · weighted 0.0155 · ridge 0.0122 · STACK A→B 0.0840 ·
+STACK B→A 0.0602 · STACK mean of both orders 0.0534.
 
 **Interpretation:** same order as halves mode.
 
 **Headline:** the S-shared ranking is unchanged on all cells.
 
 ### 4b. S-shared · Non-additive pairs (6 pairs), all cells
-**Key numbers (wMSE):** additive 0.0200 · weighted 0.0188 · ridge 0.0148.
+**Key numbers (wMSE):** additive 0.0200 · weighted 0.0188 · ridge 0.0148 · STACK A→B 0.0749 ·
+STACK mean of both orders 0.0534.
 
 **Interpretation:** same order, same small-sample caveat.
 
@@ -477,18 +556,20 @@ included, and most of them barely change.
 
 ### 5a. S-all · STACK genes · all held-out pairs (131 pairs), halves
 **Key numbers (wMSE):** additive 0.0070 · weighted 0.0075 · one-gene references 0.0215 ·
-duplicate 0.0024.
+STACK A→B 0.0240 · STACK mean of both orders 0.0199 · duplicate 0.0024.
 
 **Interpretation:** the same order as on the main panel (sum ≈ `weighted`, one-gene references
-3× worse).
+and frozen STACK about 3× worse).
 
 **Headline:** the S-all overall result holds on all genes.
 
 ### 5a. S-all · STACK genes · non-additive pairs (33 pairs), halves
-**Key numbers (wMSE):** additive 0.0158 · weighted 0.0080.
+**Key numbers (wMSE):** additive 0.0158 · weighted 0.0080 · STACK A→B 0.0234 · STACK mean of both
+orders 0.0163.
 
 **Interpretation:** shrinking halves the error, a smaller gain than the 71% on the main panel but
-the same direction.
+the same direction. On all genes the STACK order average only ties the sum (it beat it by 34% on
+the main panel).
 
 **Headline:** shrinking still halves the error on non-additive pairs on all genes.
 
@@ -549,7 +630,8 @@ worst (+41%).
 ## 5d. S-shared, full STACK gene panel
 
 ### 5d. S-shared · STACK genes · all held-out pairs (26 pairs), halves
-**Key numbers (wMSE):** additive 0.0068 · weighted 0.0072 · ridge 0.0059.
+**Key numbers (wMSE):** additive 0.0068 · weighted 0.0072 · ridge 0.0059 · STACK A→B 0.0272 ·
+STACK B→A 0.0198 · STACK mean of both orders 0.0175.
 
 **Interpretation:** ridge is best, as on the main panel.
 
