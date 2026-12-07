@@ -399,3 +399,13 @@ still untouched, and no selection rule changed.
     [0.00001, 0.00049], 16 / 3 / 7). Neither the shrunken additive nor the ablation was
     computed on test. Because of this, the combination's test result is weaker evidence than
     a clean held-out check; the shrinkage control is the part not yet seen.
+  - **Following up the post-hoc finding (validation only, exploratory, registered before
+    running).** The blend's gain comes almost entirely from genes outside each pair's top 100
+    DE genes (`scripts/blend_analysis.py`), so it may come from STACK pooling genes that move
+    together rather than from predicting interactions. Three checks: a STACK-free linear prior
+    on genes (`scripts/linear_prior.py`: the additive shift projected on the top directions
+    of the training singles' effects) against the STACK blend; and two runs asking whether
+    STACK's part of the blend grows, both changes at W = 1000 (`own_mean_shared_ttt_W1000`),
+    and both changes at W = 300 predicted with 8 draws instead of 2
+    (`own_mean_shared_ttt_W300_draws8`; TTT itself is unchanged). They are read with
+    `blend_analysis.py` and `linear_prior.py`; none of them goes to test.
