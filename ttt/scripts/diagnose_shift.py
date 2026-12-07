@@ -12,8 +12,10 @@ and s_true = truth - q. With each pair's wMSE gene weights w (summing to one):
 Predictions are the diff-scored T = 1 profiles saved in each run's pairs/*.npz.
 
     uv run python scripts/diagnose_shift.py
+    uv run python scripts/diagnose_shift.py --round2   # the round-2 runs, beside the registered shared_ttt
 """
 
+import argparse
 from pathlib import Path
 
 import numpy as np
@@ -31,6 +33,19 @@ RUNS = {  # label -> (run folder, arm)
     "ttt": (VAL / "ttt_lr1e-4_steps250", "ttt"),
     "shared_ttt": (VAL / "ttt_lr3e-4_steps250", "shared_ttt"),
 }
+ROUND2 = ROOT / "results/ttt/val_v2_round2"
+ROUND2_RUNS = {  # PROTOCOL.md, "Exploratory round 2"
+    "shared": (VAL / "shared_all_cross_cell_lr3e-4", "shared"),
+    "shared_ttt": (VAL / "ttt_lr3e-4_steps250", "shared_ttt"),
+    "shared_ttt, Colab rerun": (ROUND2 / "registered_shared_ttt_colab", "shared_ttt"),
+    "pseudobulk": (ROUND2 / "mean_shared_ttt", "shared_ttt"),
+    "own tasks": (ROUND2 / "own_shared_ttt", "shared_ttt"),
+    "both": (ROUND2 / "own_mean_shared_ttt", "shared_ttt"),
+    "both, W = 300": (ROUND2 / "own_mean_shared_ttt_W300", "shared_ttt"),
+    "both, random pairs": (ROUND2 / "own_mean_shared_ttt_random", "shared_ttt_random"),
+    "shared, both": (ROUND2 / "shared_own_mean", "shared"),
+    "shared, both + TTT, both": (ROUND2 / "shared_own_mean", "shared_ttt"),
+}
 TIE = 0.01
 
 
@@ -46,6 +61,10 @@ def shifts(ctx, panel, folder: Path, arm: str, pair: str):
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--round2", action="store_true", help="the round-2 runs; written to val_v2_round2/shift_size.md")
+    round2 = parser.parse_args().round2
+    runs, out = (ROUND2_RUNS, ROUND2 / "shift_size.md") if round2 else (RUNS, OUT)
     ctx = EvalContext.load(ROOT / "data/processed/norman2019_val_eval.npz")
     panel = ctx.panels["stack_genes"]
     lines = ["# Size and direction of the predicted change (21 validation doubles)\n",
@@ -55,8 +74,11 @@ def main() -> None:
              "best factor in hindsight: wMSE | one factor, left out: factor, wMSE | combination, left out: "
              "l, m, wMSE | combination better / tie / worse than additive |",
              "|---|---|---|---|---|---|---|---|---|"]
-    for label, (folder, arm) in RUNS.items():
+    for label, (folder, arm) in runs.items():
         pairs = sorted(p.stem for p in (folder / "pairs").glob("*.npz"))
+        if len(pairs) < 21:  # a round-2 run not finished yet
+            lines.append(f"| {label} | pending ({len(pairs)} of 21 pairs) |" + " |" * 7)
+            continue
         data = {p: shifts(ctx, panel, folder, arm, p) for p in pairs}
         rows = []
         for p, (s, sa, st, w) in data.items():
@@ -79,8 +101,8 @@ def main() -> None:
                      f"{med.combined:.5f} | {int((rel > TIE).sum())} / {int((rel.abs() <= TIE).sum())} / "
                      f"{int((rel < -TIE).sum())} |")
     text = "\n".join(lines) + "\n"
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(text)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text)
     print(text)
 
 
