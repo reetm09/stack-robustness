@@ -310,3 +310,35 @@ still untouched, and no selection rule changed.
     and wins out of 21 with differences within 1% counted as ties, against about 1.1%
     run-to-run noise (`scripts/compare_variants.py`). Neither replaces a registered arm, and
     a test run of either would be exploratory.
+
+- **Exploratory round 2: training on the average profile (2026-12-07, validation only).**
+  - **Why:** on the 21 validation doubles, the shared adapter predicts the direction of a
+    pair's change but not its size. Its predicted shift from the query cells has a median
+    cosine of 0.74 with the true shift, but projects onto the additive shift at 0.32. Rescaled
+    per pair by the best factor in hindsight, its median wMSE would drop from 0.0167 to
+    0.0097 (additive baseline: 0.0094). One factor fitted with each pair left out gives only
+    0.0150, so the right size varies by pair, which is what per-pair training could supply.
+    STACK's energy distance compares single cells over 1,000 genes, where cell-to-cell noise
+    swamps an error in the mean, so the loss barely penalizes a shift of the wrong size.
+    (Analysis: `scripts/diagnose_shift.py`.)
+  - **Two changes, each a flag, for the TTT arms only** (the shared adapter is the registered
+    validation one, loaded from its file):
+    - `--mean-weight W` adds W times `objective.pseudobulk_loss`: the squared difference,
+      averaged over genes, between the log profiles log1p(1e4 x mean share) of the predicted
+      and the target cells of each window.
+    - `--own-tasks` adds tasks built from the pair's own singles (`tasks.own_tasks`): each
+      single's cells prompting control cells, with that single as the target, and a control
+      prompt on each single's cells, with the same single as the target. Both use the
+      singles' adapt cells only, split in two, so no cell is both input and target.
+  - **Runs**, all with the settings of `ttt_lr3e-4_steps250` (shared_ttt, 250 steps at 3e-4):
+    the pseudobulk term alone, the own tasks alone, both, and both with random pairs in place
+    of the neighbours. W is set from a 2-pair smoke run's loss sizes, before any validation
+    score is read: W times the pseudobulk loss should start at about a third of the pair
+    tasks' loss. Outputs are in `results/ttt/val_v2_round2/`.
+  - **How they are read**, fixed before any result: as the two variants above, against the
+    registered `shared_ttt`, `shared` and the additive baseline (`scripts/compare_round2.py`);
+    the raw prediction is reported beside the diff one.
+  - **A test run** follows only for a variant that beats the registered `shared_ttt` on
+    validation with the 95% interval above zero and on at least 14 of 21 pairs. It is
+    registered here before it runs, scored once, and reported as exploratory: the test pairs
+    have been scored before.

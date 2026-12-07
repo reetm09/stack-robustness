@@ -118,8 +118,9 @@ with A's own effect at a median of:
   conclusions are the same.
 
 **What is committed:** each run's `analysis.md`, `summary.md`, `scores.csv`, `args.json`,
-loss history and per-pair JSON. The predicted profiles (`pairs/*.npz`) and adapter weights
-(`*.pt`) stay local.
+loss history and per-pair JSON, and the test run's shared adapter
+(`results/ttt/test_v2/shared_adapter.pt`). The predicted profiles (`pairs/*.npz`) and the
+other adapter weights (`*.pt`) stay local.
 
 ## From the paper to STACK
 

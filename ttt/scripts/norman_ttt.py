@@ -64,13 +64,23 @@ def log(message: str) -> None:
     print(f"[{time.time() - START:6.0f}s] {message}", flush=True)
 
 
-def loss_summary(history) -> dict:
-    """Mean loss over the first and last fifth of the steps, by kind of task."""
+def task_kind(task) -> str:
+    if task.query is None:
+        return "own_prompts"
+    if task.target == CONTROL:
+        return "null"
+    if task.query == CONTROL:
+        return "transfer"  # own_tasks
+    if task.prompt == CONTROL:
+        return "identity"  # own_tasks
+    return "pairs"
+
+
+def loss_summary(history, key: str = "loss") -> dict:
+    """Mean `key` over the first and last fifth of the steps, by kind of task."""
     by_kind = {}
     for h in history:
-        task = h["task"]
-        kind = "own_prompts" if task.query is None else ("null" if task.target == CONTROL else "pairs")
-        by_kind.setdefault(kind, []).append(h["loss"])
+        by_kind.setdefault(task_kind(h["task"]), []).append(h[key])
     return {k: [float(np.mean(v[: max(1, len(v) // 5)])), float(np.mean(v[-max(1, len(v) // 5):]))]
             for k, v in by_kind.items()}
 
@@ -115,6 +125,12 @@ def main() -> None:
     parser.add_argument("--neighbours", default="genes", choices=["genes", "knn"],
                         help="H(g*) of ttt and shared_ttt: training doubles sharing a gene (registered) or as "
                              "many nearest in frozen STACK's embedding space (exploratory)")
+    parser.add_argument("--mean-weight", type=float, default=0.0,
+                        help="weight of a pseudobulk term (objective.pseudobulk_loss) added to the TTT arms' loss "
+                             "(exploratory; 0, the registered loss, leaves it out)")
+    parser.add_argument("--own-tasks", action="store_true",
+                        help="add the held-out double's own single-perturbation tasks (tasks.own_tasks) to every "
+                             "TTT arm (exploratory)")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -188,6 +204,8 @@ def main() -> None:
         path = args.shared_adapter or args.out / "shared_adapter.pt"
         settings = {"scope": args.scope, "rank": args.rank, "alpha": args.alpha, "holdout": args.holdout,
                     "null": null, "aliases": not args.no_aliases, **asdict(config(args.shared_steps, args.shared_lr))}
+        if settings["weights"].get("mean") == 0.0:  # as saved before the pseudobulk term existed
+            del settings["weights"]["mean"]
         settings["weights"] = str(settings["weights"])
         if path.exists():
             saved = torch.load(path, map_location=device, weights_only=True)
@@ -252,11 +270,11 @@ def main() -> None:
                 predict(arm, steps_list)
                 continue
             if arm.endswith("random"):
-                tasks = random_tasks(double, train_doubles, seed=args.seed, null=null)
+                tasks = random_tasks(double, train_doubles, seed=args.seed, null=null, own=args.own_tasks)
             elif embedding is not None:
-                tasks = knn_tasks(double, train_doubles, embedding, null=null)
+                tasks = knn_tasks(double, train_doubles, embedding, null=null, own=args.own_tasks)
             else:
-                tasks = norman_tasks(double, train_doubles, null=null)
+                tasks = norman_tasks(double, train_doubles, null=null, own=args.own_tasks)
             assert not {t.target for t in tasks} & set(held_out), "held-out doubles must never be trained on"
             start = shared if arm.startswith("shared") else None
             steps_lr = per_arm.get(arm, (args.ttt_steps, args.ttt_lr))
@@ -264,12 +282,15 @@ def main() -> None:
             ttt_config = config(*steps_lr)
             if args.ttt_loss != "full":
                 ttt_config = replace(ttt_config, weights=loss_weights(args.ttt_loss))
+            if args.mean_weight:
+                ttt_config = replace(ttt_config, weights=replace(ttt_config.weights, mean=args.mean_weight))
             result = adapt(model, cells, tasks, pools, ttt_config,
                            cls_base=cls_shared if start is not None else cls_frozen, device=device,
                            adapter_init=start)
             info["seconds"][f"{arm}_adapt"] = result["seconds"]
             info["losses"][arm] = loss_summary(result["history"])
-            info["tasks"][arm] = sorted({t.target for t in tasks if t.target not in (None, CONTROL)})
+            info.setdefault("mean_losses", {})[arm] = loss_summary(result["history"], "mean_loss")
+            info["tasks"][arm] = sorted({t.target for t in tasks if t.target not in (None, CONTROL) and "+" in t.target})
             predict(arm, steps_list)
 
         names = sorted(profiles)

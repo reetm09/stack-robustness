@@ -196,3 +196,36 @@ def test_effect_embeddings_use_only_infer_cells_and_subtract_control(tiny_model)
     again = effect_embeddings(tiny_model, type("Cells", (), {"counts": changed.tocsr()})(), pools, ["X"],
                               device="cpu", window=8)
     np.testing.assert_allclose(again["X"], effect["X"], rtol=1e-6)
+
+
+def test_own_tasks_put_each_single_onto_control_cells_and_a_control_prompt_onto_each_single():
+    from stack_ttt.tasks import own_tasks
+
+    assert own_tasks("A+B") == [Task("A", "control", "A"), Task("B", "control", "B"),
+                                Task("control", "A", "A"), Task("control", "B", "B")]
+
+
+def test_own_tasks_are_appended_to_each_kind_of_instance_tasks_only_when_asked():
+    from stack_ttt.tasks import knn_tasks, own_tasks, random_tasks
+
+    train = ["A+C", "D+B", "E+F", "G+H", "I+J", "C+D"]
+    builders = [lambda own: norman_tasks("A+B", train, null=True, own=own),
+                lambda own: random_tasks("A+B", train, seed=0, null=True, own=own),
+                lambda own: knn_tasks("A+B", KNN_TRAIN, EMBED, null=True, own=own)]
+    for build in builders:
+        assert build(True) == build(False) + own_tasks("A+B")
+    assert norman_tasks("A+B", train, null=True) == norman_tasks("A+B", train, null=True, own=False)
+
+
+def test_task_rows_split_a_singles_adapt_cells_between_its_two_roles_and_never_use_infer_cells():
+    condition = np.array(["A"] * 6 + ["control"] * 12)
+    pools = {("A", "adapt"): np.array([0, 1, 2, 3]), ("A", "infer"): np.array([4, 5])}
+    pools.update(control_pools(condition, seed=0))
+
+    prompt, query, target = task_rows(Task("A", "control", "A"), pools, condition)
+    assert sorted(prompt.tolist() + target.tolist()) == [0, 1, 2, 3] and not set(prompt) & set(target)
+    assert query.tolist() == pools[("control", "query")].tolist()
+
+    prompt, query, target = task_rows(Task("control", "A", "A"), pools, condition)
+    assert prompt.tolist() == pools[("control", "prompt")].tolist()
+    assert sorted(query.tolist() + target.tolist()) == [0, 1, 2, 3] and not set(query) & set(target)

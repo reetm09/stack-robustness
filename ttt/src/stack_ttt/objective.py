@@ -21,6 +21,7 @@ class LossWeights:
     recon: float = 1.0  # negative-binomial reconstruction of masked genes
     sw: Optional[float] = None  # sliced Wasserstein to N(0, I); None uses the model's sw_weight
     cls: float = 1.0  # the unmasking classifier f_CLS
+    mean: float = 0.0  # pseudobulk_loss of the predicted cells (exploratory; 0, the registered loss, leaves it out)
 
 
 def loss_weights(kind: str) -> LossWeights:
@@ -32,6 +33,21 @@ def loss_weights(kind: str) -> LossWeights:
     if kind == "ed":
         return LossWeights(ed=1.0, recon=0.0, sw=0.0, cls=0.0)
     raise ValueError(f"unknown loss {kind!r}")
+
+
+def pseudobulk_loss(px_scale: torch.Tensor, truth: torch.Tensor, lib: torch.Tensor) -> torch.Tensor:
+    """Squared difference, averaged over genes and windows, between the log profiles
+    log1p(1e4 * mean share) of the predicted cells (px_scale, each cell's expected share of
+    its counts per gene) and of the target cells (truth / lib). All are batch x cells x genes.
+
+    The scores compare mean log-normalized profiles. This compares the log of the mean share
+    instead, so a model whose expected shares equal the targets' scores zero, with no bias
+    from sampling counts. Unlike the energy distance over single cells, its gradient does not
+    shrink with cell-to-cell noise, so it penalizes a wrong average shift directly.
+    """
+    predicted = torch.log1p(1e4 * px_scale.mean(dim=1))
+    target = torch.log1p(1e4 * (truth / lib).mean(dim=1))
+    return (predicted - target).pow(2).mean()
 
 
 @torch.no_grad()
@@ -83,7 +99,7 @@ def ttt_loss(model, observed, truth, n_kept: int, teacher, weights: LossWeights 
     x = model._run_attention_layers(x, gene_attn_mask=attn_mask[None, None])
     emb = x.reshape(batch, n_cells, -1)
     lib = truth.sum(dim=-1, keepdim=True).clamp(min=1.0)
-    nb_mean, nb_disp, _ = model._compute_nb_parameters(emb, lib)
+    nb_mean, nb_disp, px_scale = model._compute_nb_parameters(emb, lib)
 
     if has_query:
         cls_loss, _ = model._compute_cls_loss(
@@ -103,13 +119,21 @@ def ttt_loss(model, observed, truth, n_kept: int, teacher, weights: LossWeights 
     k = max(32, min(128, n_cells))
     sw_loss = model._compute_sw_loss(emb, subsample_size=k, min_size=k, max_size=k, n_proj=getattr(model, "n_proj", None))
 
+    if has_query:  # positions after n_context are predicted; n_context < n_cells always
+        mean_loss = pseudobulk_loss(px_scale[:, n_context:], truth[:, n_context:], lib[:, n_context:])
+    else:
+        mean_loss = zero
+
     sw_weight = model.sw_weight if weights.sw is None else weights.sw
     loss = weights.ed * mmd_loss + weights.recon * recon_loss + sw_weight * sw_loss + weights.cls * cls_loss
+    if weights.mean:  # added only when asked, so the registered loss is computed exactly as before
+        loss = loss + weights.mean * mean_loss
     return {
         "loss": loss,
         "recon_loss": recon_loss,
         "mmd_loss": mmd_loss,
         "sw_loss": sw_loss,
         "cls_loss": cls_loss,
+        "mean_loss": mean_loss,
         "n_context": n_context,
     }

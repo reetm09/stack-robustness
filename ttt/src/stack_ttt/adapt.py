@@ -12,7 +12,7 @@ from .objective import LossWeights, teacher_embeddings, ttt_loss
 from .tasks import task_rows
 from .windows import task_window
 
-COMPONENTS = ("loss", "recon_loss", "mmd_loss", "sw_loss", "cls_loss")
+COMPONENTS = ("loss", "recon_loss", "mmd_loss", "sw_loss", "cls_loss", "mean_loss")
 
 
 @dataclass(frozen=True)
