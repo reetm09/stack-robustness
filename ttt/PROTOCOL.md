@@ -360,3 +360,42 @@ still untouched, and no selection rule changed.
     validation with the 95% interval above zero and on at least 14 of 21 pairs. It is
     registered here before it runs, scored once, and reported as exploratory: the test pairs
     have been scored before.
+  - **Result on validation (2026-12-07)** (`results/ttt/val_v2_round2/comparison.md` and
+    `shift_size.md`). With both changes at W = 100, TTT beats the registered `shared_ttt` by
+    a paired median of 0.00085 wMSE (95% interval [0.00031, 0.00163]) and on 15 of 21 pairs,
+    so it passes the rule for a test run. Neither change alone passes: the pseudobulk term's
+    interval is above zero but it wins 13, and the own tasks' interval includes zero. W = 300
+    also passes (18 of 21) but is not distinguishable from W = 100 (12 / 1 / 8, interval
+    [-0.00018, 0.00096]). W was fixed by rule before any score, so only W = 100 goes to test.
+    The shared adapter trained with both changes is no better than the registered one
+    (10 / 2 / 9), so the gain comes from per-pair training, and it needs the neighbours: with
+    random pairs instead, both changes lose to the neighbours on 15 of 21 pairs. The
+    registered `shared_ttt` rerun on the A100 matches the local run (10 / 3 / 8, interval
+    [-0.00053, 0.00036]). The additive baseline still beats every run on 19 of 21 pairs.
+  - **A post-hoc finding** (validation, after the results above). In the left-out
+    combination q + l s + m s_add of `diagnose_shift.py`, STACK's change gets a weight l of
+    0.23 to 0.41 with both changes, against 0.04 to 0.24 for the registered `shared_ttt`, and
+    the combination beats the additive baseline on 13 of 21 pairs (paired median 0.00010,
+    interval [0.00000, 0.00037]). Shrinking the additive shift alone (l = 0, m fitted on the
+    other pairs) does not help: it is worse than the additive baseline on 12 of 21 pairs
+    (median -0.00016, interval [-0.00045, 0.00002]), and the combination beats it on 12 of 21
+    (median 0.00019, interval [-0.00002, 0.00042]). Fitted once on all 21 validation pairs,
+    l = 0.305 and m = 0.852 for the combination, and m0 = 0.961 for the shrunken additive.
+  - **Exploratory test run (registered 2026-12-07, before it runs).** `shared_ttt` with both
+    changes at W = 100 on the 26 test doubles, from the registered test shared adapter
+    (`results/ttt/test_v2/shared_adapter.pt`), with the registered test run's `shared_ttt`
+    settings (250 steps at 3e-4, T = 1, 2 draws, seed 0), on the local GPU. Output:
+    `results/ttt/test_v2_round2/own_mean_shared_ttt/`. `scripts/compare_round2_test.py` reads
+    it once, by the validation rules, against the registered test run's `shared_ttt` and
+    `shared` and the additive baseline. It also applies the frozen validation fits to the
+    test pairs: the combination (l = 0.305, m = 0.852) against the additive baseline and
+    against the shrunken additive (m0 = 0.961), with the combination's STACK term removed
+    (l = 0, m = 0.852) as an ablation. All of it is reported as exploratory, because the test
+    doubles have been scored before.
+  - **Seen before this registration.** A dry run of `compare_round2_test.py`, meant only to
+    check the code, used the registered test run's `shared_ttt` predictions in place of the
+    new run, so it computed the combination on the test pairs with those predictions: median
+    wMSE 0.00566 against the additive baseline's 0.00679 (paired median 0.00024, interval
+    [0.00001, 0.00049], 16 / 3 / 7). Neither the shrunken additive nor the ablation was
+    computed on test. Because of this, the combination's test result is weaker evidence than
+    a clean held-out check; the shrinkage control is the part not yet seen.
