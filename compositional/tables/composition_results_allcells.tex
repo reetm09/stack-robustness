@@ -1,22 +1,24 @@
 \begin{table}[t]
     \caption{Combinatorial perturbation prediction. Median over held-out double
     perturbations. Pearson: correlation of predicted and true change from control
-    (higher is better). MSE: mean squared error (lower is better). Residual Pearson:
+    (higher is better). MSE: mean squared error; wMSE: MSE weighting each gene by how
+    strongly the pair changes it (primary metric; lower is better). Residual Pearson:
     correlation of predicted and true non-additive component $r_{AB}$ on each pair's
     top 100 DE genes (higher is better; undefined for the additive baseline).
-    Scored against all cells of each pair.}
+    Scored against all cells of each pair. S-gene test, mean over 5 seeds of the per-seed median; 2,000 HVG panel.}
     \label{tab:composition_results_allcells}
     \centering
-    \begin{tabular}{lccc}
+    \begin{tabular}{lcccc}
         \toprule
-        Model & Pearson & MSE & Residual Pearson \\
+        Model & Pearson & MSE & wMSE & Residual Pearson \\
         \midrule
-        Additive baseline     & \textbf{0.871} & \textbf{0.00080} & -- \\
-        Weighted prediction   & -- & -- & -- \\
-        Ridge regression      & -- & -- & -- \\
-        STACK frozen          & -- & -- & -- \\
-        STACK fine-tuned      & -- & -- & -- \\
-        STACK, both orders    & -- & -- & -- \\
+        Additive baseline     & 0.931 & 0.00176 & 0.0157 & -- \\
+        Weighted prediction   & \textbf{0.931} & \textbf{0.00149} & \textbf{0.0156} & \textbf{0.366} \\
+        Ridge regression      & 0.913 & 0.00165 & 0.0254 & 0.354 \\
+        STACK embedding + ridge& -- & -- & -- & -- \\
+        STACK frozen          & -- & -- & -- & -- \\
+        STACK fine-tuned      & -- & -- & -- & -- \\
+        STACK, both orders    & -- & -- & -- & -- \\
         \bottomrule
     \end{tabular}
 \end{table}

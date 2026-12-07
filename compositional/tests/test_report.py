@@ -107,3 +107,37 @@ def test_latex_label_depends_on_truth(scores):
     table = summary(scores, "stack_genes", LATEX_COLUMNS)
     assert r"\label{tab:composition_results}" in latex_table(table)
     assert r"\label{tab:composition_results_allcells}" in latex_table(table, truth="all")
+
+
+# --- HEADLINE.md staleness check: only temporary files, never the real results ------------------
+
+def _fake_results(root, value="0.1"):
+    for split in ("s_a", "s_b"):
+        d = root / split
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "scores.csv").write_text(f"panel,model,perturbation,metric,value\nhvg2000,additive,A+B,wmse,{value}\n")
+    return root
+
+
+def test_fingerprint_changes_with_any_score(tmp_path):
+    from stack_compositional.report import results_fingerprint
+    res = _fake_results(tmp_path / "results")
+    fp = results_fingerprint(res)
+    assert fp == results_fingerprint(res) and len(fp) == 12  # stable
+    _fake_results(res, value="0.2")  # rewrite the temporary copies only
+    assert results_fingerprint(res) != fp
+
+
+def test_stale_warning(tmp_path):
+    from stack_compositional.report import FINGERPRINT_PREFIX, results_fingerprint, stale_warning
+    res = _fake_results(tmp_path / "results")
+    fp = results_fingerprint(res)
+    headline = tmp_path / "HEADLINE.md"
+    assert stale_warning(headline, fp) is None  # no file: no warning
+    headline.write_text(f"# Headlines\n\n- {FINGERPRINT_PREFIX} `{fp}`\n")
+    assert stale_warning(headline, fp) is None  # in sync
+    _fake_results(res, value="0.3")
+    warning = stale_warning(headline, results_fingerprint(res))
+    assert warning and fp in warning and "Rewrite" in warning
+    headline.write_text("# Headlines without a fingerprint\n")
+    assert "(unknown)" in stale_warning(headline, fp)

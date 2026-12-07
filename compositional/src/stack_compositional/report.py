@@ -48,7 +48,14 @@ REFERENCE_ROWS = [
     ("Technical duplicate (ref.)", "technical_duplicate"),
     ("Interpolated duplicate (ref.)", "interpolated_duplicate"),
 ]
+# Direct-transfer references (S-all, Q1/Q2): the prompt's or the query's single effect alone. They
+# exist in both truth modes and, like the duplicates, are not ranked.
+TRANSFER_ROWS = [
+    ("Prompt only (replacement ref.)", "prompt_only"),
+    ("Query only (preservation ref.)", "query_only"),
+]
 TRUTH_MODES = ("halves", "all")
+CATEGORIES = ("seen 2/2", "unseen 1/2", "unseen 2/2")  # S-gene test-pair categories (SPLITS.md)
 
 
 @dataclass(frozen=True)
@@ -62,9 +69,10 @@ class Column:
 LATEX_COLUMNS = [
     Column("Pearson", "pearson_deltactrl", True, "{:.3f}"),
     Column("MSE", "mse", False, "{:.5f}"),
+    Column("wMSE", "wmse", False, "{:.4f}"),  # primary metric (Miller et al. DE-weighted MSE)
     Column("Residual Pearson", "residual_pearson", True, "{:.3f}"),
 ]
-MARKDOWN_COLUMNS = LATEX_COLUMNS[:2] + [Column("wMSE", "wmse", False, "{:.4f}")] + LATEX_COLUMNS[2:]
+MARKDOWN_COLUMNS = list(LATEX_COLUMNS)
 
 SUBSETS = ("all", "non-additive", "additive", "buffering/synergy", "interaction")
 
@@ -115,6 +123,20 @@ def summary(long: pd.DataFrame, panel: str, columns, subset: str = "all", truth:
     return table
 
 
+def seed_mean(tables) -> pd.DataFrame:
+    """Cell-wise mean of several summary tables (one per seed), ignoring missing cells.
+
+    S-gene results are the mean over seeds of each seed's median over pairs, so each seed counts
+    equally however many pairs it holds out.
+    """
+    tables = list(tables)
+    stack = np.stack([t.to_numpy(dtype=float) for t in tables])
+    with np.errstate(all="ignore"):
+        counts = (~np.isnan(stack)).sum(axis=0)
+        mean = np.where(counts > 0, np.nansum(stack, axis=0) / np.maximum(counts, 1), np.nan)
+    return pd.DataFrame(mean, index=tables[0].index, columns=tables[0].columns)
+
+
 def _best(table: pd.DataFrame, columns) -> dict:
     """Row label of the best value in each column (ignoring missing values)."""
     best = {}
@@ -139,10 +161,16 @@ def _cells(table: pd.DataFrame, columns, bold, not_ranked=(), unavailable=()) ->
     return out
 
 
-def latex_table(table: pd.DataFrame, columns=LATEX_COLUMNS, truth: str = "halves") -> str:
-    """The paper's table (label tab:composition_results, or ..._allcells); best value per column in bold."""
-    cells = _cells(table, columns, lambda t: rf"\textbf{{{t}}}")
-    label = "tab:composition_results" + ("" if truth == "halves" else "_allcells")
+def latex_table(table: pd.DataFrame, columns=LATEX_COLUMNS, truth: str = "halves", label: str | None = None,
+                note: str = "") -> str:
+    """The paper's table (label tab:composition_results, or ..._allcells); best value per column in bold.
+
+    `label` overrides the default label; `note` is added to the caption (e.g. which split).
+    Reference rows (duplicates, prompt/query only), if present, are not bolded.
+    """
+    refs = [lab for lab, _ in REFERENCE_ROWS + TRANSFER_ROWS]
+    cells = _cells(table, columns, lambda t: rf"\textbf{{{t}}}", not_ranked=refs)
+    label = label or "tab:composition_results" + ("" if truth == "halves" else "_allcells")
     truth_text = ("Scored against a random half of each pair's cells (the other half is the technical "
                   "duplicate)." if truth == "halves" else "Scored against all cells of each pair.")
     header = " & ".join(["Model"] + [c.label for c in columns]) + r" \\"
@@ -151,10 +179,11 @@ def latex_table(table: pd.DataFrame, columns=LATEX_COLUMNS, truth: str = "halves
         r"\begin{table}[t]",
         r"    \caption{Combinatorial perturbation prediction. Median over held-out double",
         r"    perturbations. Pearson: correlation of predicted and true change from control",
-        r"    (higher is better). MSE: mean squared error (lower is better). Residual Pearson:",
+        r"    (higher is better). MSE: mean squared error; wMSE: MSE weighting each gene by how",
+        r"    strongly the pair changes it (primary metric; lower is better). Residual Pearson:",
         r"    correlation of predicted and true non-additive component $r_{AB}$ on each pair's",
         r"    top 100 DE genes (higher is better; undefined for the additive baseline).",
-        f"    {truth_text}}}",
+        f"    {truth_text}{(' ' + note) if note else ''}}}",
         rf"    \label{{{label}}}",
         r"    \centering",
         r"    \begin{tabular}{l" + "c" * len(columns) + "}",
@@ -177,7 +206,8 @@ def markdown_table(table: pd.DataFrame, columns=MARKDOWN_COLUMNS, extra: pd.Seri
     there. `extra` adds one more column (e.g. the change in wMSE between truth modes), indexed by row.
     """
     refs = [label for label, _ in REFERENCE_ROWS]
-    cells = _cells(table, columns, lambda t: f"**{t}**", not_ranked=refs,
+    not_ranked = refs + [label for label, _ in TRANSFER_ROWS]
+    cells = _cells(table, columns, lambda t: f"**{t}**", not_ranked=not_ranked,
                    unavailable=refs if refs_unavailable else ())
     if extra is not None:
         columns = list(columns) + [Column(extra_label, "", False, extra_fmt)]
@@ -188,3 +218,43 @@ def markdown_table(table: pd.DataFrame, columns=MARKDOWN_COLUMNS, extra: pd.Seri
              "|---|" + "---|" * len(columns)]
     lines += [f"| {row} | " + " | ".join(vals) + " |" for row, vals in cells.items()]
     return "\n".join(lines)
+
+
+# --- keeping HEADLINE.md in sync with the results ------------------------------------------------
+# HEADLINE.md is written by hand from EVALUATION.md. It records the fingerprint of the results it
+# was written for; make_table.py warns when the current results have a different fingerprint.
+
+FINGERPRINT_PREFIX = "results fingerprint:"
+
+
+def results_fingerprint(results_dir) -> str:
+    """Short hash of every `<results_dir>/*/scores.csv` (path and bytes); only reads the files."""
+    import hashlib
+
+    h = hashlib.sha256()
+    for path in sorted(Path(results_dir).glob("*/scores.csv")):
+        h.update(str(path.relative_to(results_dir)).encode())
+        h.update(path.read_bytes())
+    return h.hexdigest()[:12]
+
+
+def read_fingerprint(markdown_path) -> str | None:
+    """The fingerprint recorded in a Markdown file (line containing "results fingerprint: `abc`")."""
+    import re
+
+    path = Path(markdown_path)
+    if not path.exists():
+        return None
+    m = re.search(FINGERPRINT_PREFIX + r"\s*`([0-9a-f]+)`", path.read_text())
+    return m.group(1) if m else None
+
+
+def stale_warning(headline_path, current: str) -> str | None:
+    """A warning when HEADLINE.md exists but was written for other results; None otherwise."""
+    if not Path(headline_path).exists():
+        return None
+    recorded = read_fingerprint(headline_path)
+    if recorded == current:
+        return None
+    return (f"WARNING: {Path(headline_path).name} was written for results {recorded or '(unknown)'}, "
+            f"but the current results are {current}. Rewrite its interpretations and headlines.")

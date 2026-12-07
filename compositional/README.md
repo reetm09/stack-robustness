@@ -2,7 +2,8 @@
 
 Can STACK combine two separately observed gene perturbations through in-context learning,
 without being trained to predict their combined effect? Full plan: [`PLAN.md`](PLAN.md).
-Current results: [`EVALUATION.md`](EVALUATION.md).
+Current results: [`EVALUATION.md`](EVALUATION.md) (tables) and [`HEADLINE.md`](HEADLINE.md)
+(interpretation and one headline per table, summary at the top).
 
 ## In short
 
@@ -35,15 +36,20 @@ This folder depends on it by path. `../ttt/` (Study 4) is not imported or run.
 compositional/
   PLAN.md               plan, design decisions, step status
   SPLITS.md             which pairs are hidden in each experiment, and why
+  HANDOFF.md            current state, design decisions, next steps, startup checklist
   EVALUATION.md         auto-generated results tables (do not edit by hand)
+  HEADLINE.md           hand-written interpretation + headline per table; rewrite when make_table.py warns
   tables/composition_results.tex   auto-generated LaTeX table (\input in the paper)
   src/stack_compositional/
     report.py           scores.csv -> summary tables (Markdown + LaTeX)
     contexts.py         load Norman; build the halves / all-cells scoring contexts
     additivity.py       additive / buffering-synergy / interaction labels (no model)
     splits.py           S-all folds and S-gene held-out-gene splits
+    combine.py          additive, prompt/query-only, weighted, symmetric, ridge; residual Pearson
   scripts/
-    make_table.py       rebuild EVALUATION.md and the LaTeX table
+    make_table.py       rebuild EVALUATION.md and the LaTeX tables; warns if HEADLINE.md is stale
+    cache_profiles.py   cache every condition's average profile (step 5.2)
+    score_cpu.py        fit + score the CPU baselines on every split in parallel (step 5.3)
     build_contexts.py   scoring contexts + CPU baselines for one split
     make_additivity_groups.py  -> ../splits/compositional/additivity_groups.csv
     make_splits.py      -> ../splits/compositional/s_all_folds.csv, s_gene_seed*.csv
@@ -51,8 +57,7 @@ compositional/
   tests/                unit tests (synthetic) + leakage checks on the saved split files
 ```
 
-Coming in later steps (see PLAN.md): `combine.py` (additive, weighted, symmetric, residual,
-ridge), `behavior.py` (replacement / preservation / additive / interaction), `stack_run.py`
+Coming in later steps (see PLAN.md): `behavior.py` (replacement / preservation / additive / interaction), `stack_run.py`
 (STACK generation, GPU) and `scripts/compose_norman.py`.
 
 ### Updating the results table
