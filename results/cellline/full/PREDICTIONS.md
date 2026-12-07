@@ -4,7 +4,8 @@ The prediction files are too large for GitHub (37–203 MB each, 799 MB in total
 
 **Box folder:** https://ucsf.box.com/s/skmyr9ahazo4zj2y9nsmg5pjlcbnzmf6
 
-Folder layout: `val/` (1,887 validation perturbations) and `test/` (1,887 held-out test perturbations).
+Folder layout: `val/` (1,887 validation perturbations), `test/` (1,887 held-out test perturbations), and
+`truth/` (the observed profiles and DE results the predictions were scored against).
 Each file is exactly the file that was scored (byte-identical to the run outputs; check with the checksums below).
 
 | File | Model | Size (MB) | sha256 |
@@ -44,5 +45,42 @@ z = np.load("test/mlp.npz", allow_pickle=False)
 pred = pd.DataFrame(z["diff"], index=z["genes"], columns=z["panel"])
 change = pred - pd.Series(z["query"], index=z["panel"])
 ```
+
+## Truth bundles (`truth/`, format `stack-cellline-truth/1`)
+
+What the predictions were scored against, for gene-level figures (predicted vs true change, DE heatmaps,
+knocked-down gene). Exported from the scorer's own context (`scripts/export_truth.py`); recomputing
+the MLP's test Pearson Δ from these files gives the official values (0.0139 all, 0.1316 ≥10 DE).
+
+| File | Size (MB) | sha256 |
+|---|---|---|
+| `truth/truth_val.npz` | 390.8 | `dc8af9fcbafd49ba8940586346373b13fab698fa9a21d4058975eedc3b3dfbc2` |
+| `truth/truth_test.npz` | 390.7 | `a61fd20a2db67f82149933dcce29399ef3c0bde2087ea1b88c681d5094a6d339` |
+
+| Key | Shape | Meaning |
+|---|---|---|
+| `perturbations` | (1887,) | knocked-down gene of each row (same set as the prediction files) |
+| `genes` | (14955,) | scored panel (measured genes) |
+| `truth` | (1887, 14955) | mean profile of each perturbation's HCT116 cells (≤256 cells) |
+| `n_truth_cells` | (1887,) | cells behind each truth profile (median ≈202) |
+| `control_pool` | (14955,) | stage's HCT116 control pool (2,000 cells); **true change = truth − control_pool** |
+| `query` | (14955,) | the 384 query cells every model started from; **predicted change = diff − query** |
+| `mean_training_change` | (14955,) | mean baseline's change (mean over training perturbations) |
+| `de_ctrl_score`, `de_ctrl_pval`, `de_ctrl_pval_adj` | (1887, 14955) | Wilcoxon vs control pool, BH within perturbation; DE gene = `pval_adj < 0.05` |
+| `de_rest_score`, `de_rest_pval_adj` | (1887, 14955) | t-test vs all other perturbed cells (wMSE weights, top-100 genes) |
+| `settings` | JSON string | definitions above |
+
+```python
+import numpy as np, pandas as pd
+t = np.load("truth/truth_test.npz", allow_pickle=False)
+p = np.load("test/mlp.npz", allow_pickle=False)
+genes, perts = list(t["genes"]), list(t["perturbations"])
+true_change = pd.DataFrame(t["truth"] - t["control_pool"], index=perts, columns=genes)
+pred = pd.DataFrame(p["diff"], index=p["genes"], columns=p["panel"]).loc[perts, genes]
+pred_change = pred - pd.Series(p["query"], index=p["panel"])[genes]
+de_genes = pd.DataFrame(t["de_ctrl_pval_adj"] < 0.05, index=perts, columns=genes)
+```
+
+Cell-level data (real and generated cells, validation only, 10–33 GB per file) is not shared; it stays on GPU2.
 
 Scores: `eval/score_test/` and `eval/score_val/` (see `summary.md`).
