@@ -1,0 +1,15 @@
+{
+ "stage": "val",
+ "perturbations": 1887,
+ "panel": 14955,
+ "truth_cells": 370615,
+ "control_cells": 2000,
+ "ctrl_reference": "384 query cells (PredictConfig defaults), as in diff",
+ "mean_baseline": "mean of training genes' HCT116 profiles",
+ "de_vs_ctrl": "wilcoxon vs the stage's HCT116 control pool, Benjamini-Hochberg",
+ "de_vs_rest": "t-test_overestim_var vs all other perturbed cells of the stage",
+ "aliases": 255,
+ "load_seconds": 1608.6506640911102,
+ "de_ctrl_seconds": 1045.0497965812683,
+ "de_rest_seconds": 86.52229261398315
+}

@@ -1,0 +1,4 @@
+,pearson_deltactrl,spearman_deltactrl_de,de_pr_auc,de_overlap,spearman_effect_size,first_places,mean_rank
+mlp,2.0,1.0,1.0,1.0,1.0,4,1.2
+lora,1.0,2.0,2.0,1.0,2.0,2,1.6
+zeroshot,3.0,3.0,3.0,1.0,3.0,1,2.6

@@ -3,11 +3,35 @@
 Three adaptation strategies, run on GPU2 on the 70/15/15 gene split (8,805 / 1,887 / 1,887 genes),
 `--hgnc`, ≤256 cells per gene and line, ≤2,000 controls per pool. Methods: `METHODS.md`. Scripts: `scripts/`.
 
-**Nothing is scored yet.** The X-Atlas `EvalContext` (Andrew's Norman setup: top-100 DE genes etc.) is
-still to be built. Only validation genes were predicted with A and C; test genes are scored once, at the end.
+## Result (test scored once, 2026-12-07)
 
-Prediction files (`.npz`) and adapters / MLP weights (`.pt`) are not in this upload (5–477 MB each;
-GitHub's web upload limit is 25 MB). They are on GPU2 under `~/CS282/stack-robustness/results/cellline/full/`.
+**Winner: frozen STACK + MLP**, first by the Stack rule (most first places on Stack's five core metrics:
+Pearson Δ, DE Spearman LFC, PR-AUC, DE overlap, Spearman effect size) in all four views
+(with / without the knocked-down gene × all 1,887 / ≥10 true DE genes). LoRA step 40,000 was chosen on
+validation (first in all four validation views vs step 10,000).
+
+Test, perturbations with ≥10 true DE genes (114), median per perturbation:
+
+| | Zero-shot STACK | STACK + LoRA 40k | Frozen STACK + MLP | Mean baseline |
+|---|---|---|---|---|
+| Pearson Δ | 0.008 | 0.055 | **0.132** | 0.010 |
+| DE Spearman LFC | 0.000 | 0.168 | **0.315** | 0.038 |
+| PR-AUC | **0.035** | 0.028 | 0.021 | 0.011 |
+| DE overlap (N = true DE) | **0.069** | 0.062 | 0.056 | 0.007 |
+| Spearman effect size | 0.471 | 0.362 | **0.604** | — |
+| Pearson Δ, top-100 DE (Andrew) | 0.013 | 0.124 | **0.271** | 0.047 |
+| First places (4 views) | 1 / 2 / 2 / 2 | 2 / 0 / 2 / 0 | **4 / 3 / 3 / 3** | |
+
+- Low absolute values reflect the data: 56% of validation perturbations have no DE genes, and a split-half
+  of the real cells gives only 0.07 (all) / 0.34 (≥10 DE) / 0.57 (≥50 DE) Pearson Δ (`eval/diagnose_val.json`).
+- Scoring: interim X-Atlas scorer from Andrew's code (`scripts/eval_build.py`, `eval_score.py`); truth change
+  vs the stage's 2,000-cell control pool, each prediction's change vs its 384 query cells, mean baseline =
+  mean training change. All of Andrew's metrics: `eval/score_test/andrew_metrics_with_target.json`.
+- Supplementary cell-eval 0.6.6 (validation, zero-shot vs LoRA 40k, `celleval_val/`): LoRA better on
+  Pearson Δ (0.020 vs 0.010) and MSE (0.006 vs 0.026); DE-based metrics uninformative (no significant DE
+  genes in either model's generated cells).
+
+Prediction files are on Box (link and checksums in `PREDICTIONS.md`). Adapter / MLP weights are not in this upload.
 
 ## A. Zero-shot (`zeroshot/`)
 

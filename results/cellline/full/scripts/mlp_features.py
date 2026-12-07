@@ -24,6 +24,11 @@ def main():
     p.add_argument("--panel", type=Path, required=True)
     p.add_argument("--device", default=None)
     args = p.parse_args()
+    if args.stage == "test" and args.with_truth:
+        p.error("test truth is loaded only by the final scorer, never here")
+    out_file = args.out / f"features_{args.stage}.npz"
+    if out_file.exists():
+        p.error(f"{out_file} already exists")
 
     tic = time.time()
     vocab, gene_metadata, aliases = read_vocabulary(args)
@@ -34,9 +39,14 @@ def main():
     load_seconds = time.time() - tic
     panel = [g for g in args.panel.read_text().split() if g]
     genes = sorted(cells.inputs)
+    if not genes:
+        raise SystemExit(f"stage {args.stage} has no genes to embed")
+    if len(set(panel)) != len(panel) or not set(panel) <= set(cells.genes):
+        raise SystemExit("panel has duplicates or genes outside the vocabulary")
 
     device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
     model = load_finetuned(args.checkpoint, None, device=device)
+    model.eval()
     tic = time.time()
     rows = {g: cells.inputs[g] for g in genes} | {CONTROL: cells.source_controls}
     with torch.no_grad():
@@ -65,7 +75,9 @@ def main():
                 "load_seconds": load_seconds, "embed_seconds": embed_seconds}
     arrays["settings"] = np.array(json.dumps(settings, default=str))
     args.out.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(args.out / f"features_{args.stage}.npz", **arrays)
+    tmp = args.out / f".features_{args.stage}.partial.npz"
+    np.savez_compressed(tmp, **arrays)
+    tmp.rename(out_file)
     print(json.dumps({k: v for k, v in settings.items() if k != "report"}), flush=True)
 
 

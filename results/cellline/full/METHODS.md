@@ -8,11 +8,14 @@ the same split, the same cells, the same normalization and the same scored gene 
 - Dataset: X-Atlas/Orion (Xaira), genome-wide CRISPRi Perturb-seq in HEK293T (223 batch files) and
   HCT116 (109 batch files), 332 parquet files, 118 GiB, read from local disk.
 - Task: predict each knocked-down gene's **HCT116** response from its **HEK293T** cells.
-- Split (`cellline/splits/xatlas_orion/split.json`, seed 0): **70 / 15 / 15 by knocked-down gene**:
-  8,805 train / 1,887 validation / 1,887 test genes. 5,740 genes excluded (<100 cells in a line).
-  Whole genes are held out, never cells.
-- Controls: non-targeting cells, split into train / val / test pools per line; each stage uses its own pool.
-- Caps (all methods): ≤256 cells per gene and line (seeded sample), ≤2,000 controls per pool.
+- Split (`cellline/splits/xatlas_orion/split.json`, seed 0): **70 / 15 / 15 held-out perturbations**
+  (knocked-down genes): 8,805 train / 1,887 validation / 1,887 test perturbations; 5,740 excluded
+  (<100 cells in a line). A perturbation's cells all belong to its stage. This is a split of
+  perturbation labels, not of the measured genes (the readout, §2).
+- Controls: non-targeting cells, split into separate train / val / test pools per line; each stage
+  uses only its own pool.
+- Eligible cells (all methods): ≤256 cells per perturbation and line (seeded sample), ≤2,000
+  controls per pool. Each method then uses these pools differently (§4, table).
 
 ## 2. Genes: model vocabulary and scored panel
 
@@ -24,7 +27,9 @@ the same split, the same cells, the same normalization and the same scored gene 
 - **Scored panel: the same 14,955 measured genes for all three methods**
   (`data/panels/xatlas_measured_hgnc.txt`, built by `scripts/make_panel.py`; the 57 unmeasured genes
   are listed in `xatlas_measured_hgnc_summary.json`). Unmeasured genes are never scored: their truth
-  is always 0, and fine-tuning learns that trivially.
+  is always 0. In the pilot (before HGNC renaming, 312 unmeasured genes), frozen STACK predicted up to
+  0.55 (log scale) on them and the fine-tuned model ≤0.035 after 500 steps, i.e. fine-tuning learns to
+  output 0 there, which would reward it for an artefact if they were scored.
 - The panel is the readout (profile columns); it is not split. Every perturbation is scored on all 14,955 genes.
 
 ## 3. Profiles and normalization (shared)
@@ -77,9 +82,12 @@ this is `cells.library`). Predictions, MLP targets and the scorer all use this s
   For comparison, STACK's pretraining loss is masked reconstruction (20–80% of genes) + sliced
   Wasserstein only.
 - Optimization: AdamW, lr 3e-4, cosine schedule with 10% warmup, weight decay 0.01.
-- **40,000 steps** (≈4.5 windows per training gene), validation every 2,000 steps on a fixed
-  200-gene validation subset; the best-step adapter is kept (`adapter_best.pt`) and predicts
-  all 1,887 validation genes as in A.
+- **40,000 steps** (≈4.5 windows per training gene). The training loss is monitored every 2,000 steps
+  on a fixed **200-gene** validation subset (stage 1 of validation). The library keeps the step with
+  the lowest total loss as `adapter_best.pt`: that was **step 10,000**, but the total includes the
+  frozen f_CLS term, which cannot train and fluctuated (0.85–1.28); energy distance kept falling to
+  step 40,000. Both adapters, **step 10,000** and **step 40,000** (`adapter.pt`), therefore predict all
+  1,887 validation genes, and the step is chosen by the scoring rule of §5 (stage 2 of validation).
 
 ### Inputs and targets compared
 
@@ -94,40 +102,83 @@ this is `cells.library`). Predictions, MLP targets and the scorer all use this s
 
 ## 5. Selection and evaluation protocol
 
-- Everything is chosen on the 1,887 **validation** genes (best LoRA step, MLP settings, `raw` vs `diff`).
-- **Test** genes are predicted and scored **once**, at the end, for all three methods.
-- Scoring reuses Andrew's Norman setup (`stack_robustness.evaluation.EvalContext`): wMSE, Pearson Δ
-  vs control and vs the mean baseline (including on the top-100 DE genes), DE PR-AUC, direction
-  agreement, top-k overlap, gap closed relative to `control_baseline` and `mean_baseline`.
-- The knocked-down gene itself is reported both ways: with it, and without it (requires a
-  per-perturbation exclusion, since `EvalContext` panels are global gene lists).
-- The X-Atlas `EvalContext` (truth, DE tables, baselines) is being built by a teammate; nothing is
-  scored yet.
+**Metrics follow the Stack paper** (Dong et al., 2026, §4.6.3), which reports cell-eval v0.6.6
+metrics and no single primary metric. Its five core metrics are computed here from pseudobulk
+profiles, because the MLP produces profiles rather than cells:
+
+| Stack core metric | Computed as | Implementation |
+|---|---|---|
+| Pearson Delta | Pearson of predicted vs true change from control, all panel genes | `pearson_deltactrl` (Andrew's scorer) |
+| DE Spearman LFC | Spearman of predicted vs true change within the true DE genes | `spearman_deltactrl_de` |
+| PR-AUC | true DE genes ranked by |predicted change| | `de_pr_auc` |
+| DE overlap accuracy | share of the N true DE genes among the N largest |predicted changes| | `de_overlap` (added) |
+| Spearman effect size | Spearman across perturbations of true DE-gene count vs predicted effect size (L2 norm of the predicted change) | `spearman_effect_size` (added) |
+
+- **DE is called on observed cells only**: Wilcoxon rank-sum of each perturbation's HCT116 cells vs
+  the stage's HCT116 control pool, Benjamini-Hochberg, adjusted p < 0.05 (as in cell-eval). A t-test
+  vs all other perturbed cells gives the wMSE weights and top-100 genes of Andrew's other metrics.
+- **Reference (fixed after the first validation pass):** each change is measured against its own
+  reference: the truth's against the stage's 2,000-cell HCT116 control pool, each prediction's against the
+  384 query cells it started from, and the **mean baseline** = mean training change (training truth −
+  training control pool). Measuring truth and baselines against the same 384 query cells (the first
+  version, as in Andrew's scorer) shared the query cells' sampling noise with every truth change and
+  inflated the mean baseline's Pearson Δ (0.556 → 0.014 once fixed; `eval/diagnose_val.json`).
+- **Ranking subset:** the rule is applied to perturbations with ≥10 true DE genes, and to all
+  perturbations; both are reported (56% of perturbations have no DE genes, so medians over all are
+  degenerate for the DE-based metrics).
+- **Profile:** `diff` (Stack's "synthetic control"), fixed in advance; `raw` is reported as a check.
+- **Aggregation:** median over perturbations, except Spearman effect size (one value across
+  perturbations).
+- **Decision rule (Stack's "ranking first in N of M evaluations"):** the model ranked first on the
+  most of the five core metrics wins; ties are broken by mean rank. The same rule picks LoRA step
+  10,000 vs 40,000 on validation. Also reported: wMSE, MSE, Pearson Δ on the top-100 DE genes, Pearson
+  Δ vs the mean baseline, direction agreement, gap closed vs the control and mean baselines.
+- **Knocked-down gene:** every metric is reported with it and without it (each perturbation scored on
+  the panel minus its own gene).
+- **Validation in two stages:** (1) within-model training choices (LoRA monitoring on 200 genes,
+  MLP grid by validation MSE of the change); (2) between-model and LoRA-step choices on all 1,887
+  validation genes with the rule above.
+- **Test:** predicted for all models before scoring, but scored **once**, after all validation
+  choices are fixed (`eval_build.py --final`).
+- The scorer is an **interim** X-Atlas `EvalContext` built from Andrew's code (`scripts/eval_build.py`,
+  `scripts/eval_score.py`), to be checked against a teammate's version.
+- **Supplementary:** cell-eval v0.6.6 itself on the two STACK models (zero-shot and LoRA), using cells
+  regenerated with the same query cells and seed (one draw) and cells generated from the control
+  prompt as Stack's synthetic control (`gen_cells.py`, `celleval_run.py`; separate `celleval`
+  environment with `pdex==0.1.28`, the newest `pdex` compatible with cell-eval 0.6.6).
 
 ## 6. Scripts (`scripts/`)
 
 | Script | Purpose |
 |---|---|
-| `common.sh` | Shared environment and data options (`--hgnc`, caps, local data path) |
+| `common.sh` | Shared environment and data options (`--hgnc`, caps, data path from `XATLAS_DATA`) |
 | `make_panel.py` | Builds the 14,955-gene panel, alias list and summary |
 | `plan_check.sh` | Full-scale `--plan-only` check (counts, no data read, no GPU) |
 | `run_zeroshot.sh <gpu>` | A: predict validation genes with released STACK |
-| `run_finetune.sh <gpu>` | C: 40k-step LoRA fine-tune, then predict validation genes (best and last adapters) |
-| `mlp_features.py` | B: embeddings, targets and query profile for one stage |
-| `mlp_train.py` | B: MLP grid, selection on validation, prediction files |
-| `run_mlp.sh <gpu> [out] [subset flags]` | B: features for train/val/test in parallel, then the MLP |
+| `run_finetune.sh <gpu>` | C: 40k-step LoRA fine-tune, then predict validation genes (steps 10k and 40k) |
+| `run_predict_test.sh <gpu>` | A and C: predict the test genes (zero-shot, LoRA 10k, LoRA 40k) |
+| `mlp_features.py` | B: embeddings, targets and query profile for one stage (refuses test truth) |
+| `mlp_train.py` | B: MLP grid, selection on validation, validation predictions |
+| `mlp_predict.py` | B: predictions from a saved MLP for one stage |
+| `run_mlp.sh <gpu> <out> [subset flags]` | B: train and val features in parallel (each job checked), then the MLP |
+| `run_mlp_test.sh <gpu> <out> [subset flags]` | B: test features and test predictions, as a separate explicit step |
+| `eval_build.py`, `run_eval_build.sh <stage>` | Interim X-Atlas scorer for one stage (test needs `--final`) |
+| `eval_score.py` | Scores all models, ranks them by the Stack rule, with and without the knocked-down gene |
+| `gen_cells.py`, `celleval_run.py`, `run_celleval_val.sh <gpu> <model>` | Supplementary cell-eval on generated cells |
 
 The scripts call the team's code (`stack_cellline` on branch `stephen` @ `7bfb8d0`, and Andrew's
 `stack_ttt` / `stack_robustness`), which is not included here. Scripts are deliberately without comments.
 The data directory in `common.sh` is read from the `XATLAS_DATA` environment variable.
 
-## 7. Run status (2026-12-06, UTC)
+## 7. Run status (2026-12-07, UTC)
 
-| Method | Status |
+| Step | Status |
 |---|---|
-| A. Zero-shot | Done 06:35: 1,887 validation genes, `raw` + `diff`; 1 h 34 min (≈53 min loading, 1.26 s/gene), 48 GB RAM, 2.3 GB GPU |
-| C. LoRA 40k | Running (data loading, then training, then validation prediction) |
-| B. MLP | Running (features for train/val/test, then the grid) |
+| A. Zero-shot, validation + test | Done |
+| C. LoRA 40k, training + validation + test | Done; step 40,000 chosen on validation (first in all four views) |
+| B. MLP, training + validation + test | Done |
+| Interim scorer, validation | Done (`eval/score_val/`) |
+| **Test, scored once** (`run_test_final.sh 40k --final`) | Done 12:16: **winner frozen STACK + MLP** in all four views (`eval/score_test/`) |
+| Supplementary cell-eval, validation (zero-shot vs LoRA 40k) | Done (`celleval_val/`); pdex DE run in 12 shards with global BH (identical to cell-eval's own DE) |
 
-Full-scale plan: 8,805 train genes, 3.78 M perturbed cells (2.02 M HEK293T, 1.76 M HCT116); validation
-stage 1,887 genes, 424,414 input cells, 0 truth cells loaded for prediction.
+Predictions: on Box (`PREDICTIONS.md`). Results summary: `summary.md`.

@@ -1,28 +1,15 @@
 import argparse
 import itertools
 import json
+import sys
 import time
 from pathlib import Path
 
 import numpy as np
 import torch
-from torch import nn
 
-FORMAT = "stack-cellline-predictions/1"
-
-
-def load(path):
-    with np.load(path, allow_pickle=False) as z:
-        return {k: z[k] for k in z.files}
-
-
-def build(d_in, d_out, width, depth, dropout):
-    layers, d = [], d_in
-    for _ in range(depth):
-        layers += [nn.Linear(d, width), nn.GELU(), nn.Dropout(dropout)]
-        d = width
-    layers.append(nn.Linear(d, d_out))
-    return nn.Sequential(*layers)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mlp_predict import build, check_features, load_features, predict, save_predictions
 
 
 def fit(x_tr, y_tr, x_va, y_va, cfg, max_epochs, patience, batch, seed, device):
@@ -43,24 +30,18 @@ def fit(x_tr, y_tr, x_va, y_va, cfg, max_epochs, patience, batch, seed, device):
         with torch.no_grad():
             val = ((model(x_va) - y_va) ** 2).mean().item()
         curve.append(val)
-        if val < best:
+        if np.isfinite(val) and val < best:
             best, best_epoch, wait = val, epoch, 0
             best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
         else:
             wait += 1
             if wait >= patience:
                 break
+    if best_state is None:
+        raise RuntimeError(f"no finite validation loss for {cfg}")
     model.load_state_dict(best_state)
     model.eval()
     return model, best, best_epoch, curve
-
-
-def save_predictions(path, feats, profile, settings):
-    arrays = {"format": np.array(FORMAT), "settings": np.array(json.dumps(settings)),
-              "genes": feats["genes"], "panel": feats["panel"],
-              "raw": profile.astype(np.float32), "diff": profile.astype(np.float32),
-              "query": feats["query"].astype(np.float32), "query_rows": feats["query_rows"]}
-    np.savez_compressed(path, **arrays)
 
 
 def main():
@@ -73,18 +54,23 @@ def main():
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--device", default=None)
     args = p.parse_args()
+    if min(args.max_epochs, args.patience, args.batch) < 1:
+        p.error("--max-epochs, --patience and --batch must be positive")
     device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
 
-    tr, va = load(args.features / "features_train.npz"), load(args.features / "features_val.npz")
-    te_path = args.features / "features_test.npz"
-    te = load(te_path) if te_path.exists() else None
-    if not (list(tr["panel"]) == list(va["panel"]) and (te is None or list(te["panel"]) == list(tr["panel"]))):
-        raise ValueError("feature files have different panels")
+    tr = load_features(args.features / "features_train.npz")
+    va = load_features(args.features / "features_val.npz")
+    for f, stage in ((tr, "train"), (va, "val")):
+        if json.loads(str(f["settings"]))["stage"] != stage:
+            raise ValueError(f"features_{stage}.npz holds another stage")
+    check_features(tr, "train", need_delta=True)
+    check_features(va, "val", embed_dim=tr["embed"].shape[1], panel=tr["panel"], need_delta=True)
+    if set(tr["genes"].tolist()) & set(va["genes"].tolist()):
+        raise ValueError("train and val genes overlap")
 
     mu, sd = tr["embed"].mean(0), tr["embed"].std(0) + 1e-6
-    def x_of(f):
-        return torch.tensor((f["embed"] - mu) / sd, dtype=torch.float32, device=device)
-    x_tr, x_va = x_of(tr), x_of(va)
+    x_tr = torch.tensor((tr["embed"] - mu) / sd, dtype=torch.float32, device=device)
+    x_va = torch.tensor((va["embed"] - mu) / sd, dtype=torch.float32, device=device)
     y_tr = torch.tensor(tr["delta"], dtype=torch.float32, device=device)
     y_va = torch.tensor(va["delta"], dtype=torch.float32, device=device)
 
@@ -115,15 +101,10 @@ def main():
     torch.save({"state_dict": model.state_dict(), "config": cfg, "embed_mean": mu, "embed_std": sd,
                 "panel": [str(g) for g in tr["panel"]]}, args.out / "mlp.pt")
 
-    settings = {"model": "frozen STACK embeddings + MLP", "profile": "query + predicted HCT116 change",
-                "selected": cfg, "val_mse": val}
-    for name, feats in (("val", va), ("test", te)):
-        if feats is None:
-            continue
-        with torch.no_grad():
-            delta_hat = model(x_of(feats)).cpu().numpy()
-        save_predictions(args.out / f"predictions_mlp_{name}.npz", feats, feats["query"][None] + delta_hat,
-                         {**settings, "stage": name})
+    delta_hat = predict(model, mu, sd, va, device)
+    save_predictions(args.out / "predictions_mlp_val.npz", va, va["query"][None] + delta_hat,
+                     {"model": "frozen STACK embeddings + MLP", "profile": "query + predicted HCT116 change",
+                      "selected": cfg, "val_mse": val, "stage": "val"})
     print(json.dumps({k: v for k, v in summary.items() if k != "grid"}), flush=True)
 
 
