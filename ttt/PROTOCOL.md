@@ -399,6 +399,18 @@ still untouched, and no selection rule changed.
     [0.00001, 0.00049], 16 / 3 / 7). Neither the shrunken additive nor the ablation was
     computed on test. Because of this, the combination's test result is weaker evidence than
     a clean held-out check; the shrinkage control is the part not yet seen.
+  - **Result on the 26 test doubles (read once, 2026-12-07)**
+    (`results/ttt/test_v2_round2/comparison.md`). TTT with both changes beats the registered
+    `shared_ttt` on test as on validation: paired median 0.00071 wMSE, 95% interval
+    [0.00003, 0.00118], 17 of 26 pairs (median wMSE 0.01059 against 0.01078). Its gain over
+    the shared adapter grows from 0.00087 (18 of 26) to 0.00125 (22 of 26). The additive
+    baseline still wins on 20 of 26 pairs. The post-hoc blend does not hold up. It beats the
+    additive baseline (0.00021, interval [0.00001, 0.00053], 17 of 26), as the dry run had
+    shown, but not the shrunken additive (0.00004, interval [-0.00012, 0.00041],
+    13 / 4 / 9), and removing its STACK term changes nothing (0.00003, interval
+    [-0.00018, 0.00069], 12 / 3 / 11; median 0.00567 without it against 0.00580 with it).
+    On test, the blend's gain over the additive baseline comes from shrinking the additive
+    shift, not from STACK.
   - **Following up the post-hoc finding (validation only, exploratory, registered before
     running).** The blend's gain comes almost entirely from genes outside each pair's top 100
     DE genes (`scripts/blend_analysis.py`), so it may come from STACK pooling genes that move
@@ -409,3 +421,11 @@ still untouched, and no selection rule changed.
     and both changes at W = 300 predicted with 8 draws instead of 2
     (`own_mean_shared_ttt_W300_draws8`; TTT itself is unchanged). They are read with
     `blend_analysis.py` and `linear_prior.py`; none of them goes to test.
+  - **Follow-up results (2026-12-07).** The linear prior, as built, is not a usable control:
+    left out, it is worse than the additive baseline on 18 of 21 pairs (median -0.00062,
+    interval [-0.00121, -0.00026]). The projected shift points almost the same way as the
+    shift itself (median weighted cosine 0.95 at k = 20, the usual choice), so its two
+    weights are unstable when a pair is left out. With the test result above settling the
+    blend question, it is not rebuilt (`results/ttt/val_v2_round2/linear_prior.md`). Before
+    their results existed, the W = 1000 and 8-draw runs were switched to being read mainly
+    for TTT's own wMSE, beside W = 100 and W = 300 (`compare_round2.py`).

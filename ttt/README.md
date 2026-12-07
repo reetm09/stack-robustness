@@ -122,6 +122,34 @@ loss history and per-pair JSON, and the test run's shared adapter
 (`results/ttt/test_v2/shared_adapter.pt`). The predicted profiles (`pairs/*.npz`) and the
 other adapter weights (`*.pt`) stay local.
 
+## Exploratory round 2: a loss on the average profile (7 December, after the test run)
+
+**A loss on the predicted average profile, plus tasks built from the pair's own single-gene
+cells, makes TTT better on validation and then on test, but it still loses to the additive
+baseline.** It is exploratory, because the test doubles had been scored before. Full record:
+PROTOCOL.md, "Exploratory round 2".
+- **Why:** the shared adapter's predicted change points the right way but is about a third
+  of the right size (`results/ttt/diagnostics/shift_size.md`). STACK's loss compares single
+  cells, where cell-to-cell noise swamps an error in the average.
+- **The changes:** `--mean-weight 100` adds 100 times the squared difference between the
+  predicted and the true average log profile; `--own-tasks` adds tasks built from the pair's
+  own single-gene cells. W = 100 was set from a smoke run before any score.
+- **Validation** (21 pairs, `results/ttt/val_v2_round2/comparison.md`): with both changes,
+  TTT beats the registered `shared_ttt` by a paired median of 0.00085 wMSE (95% interval
+  [0.00031, 0.00163], 15 of 21 pairs). Neither change alone clears the protocol's bar. The
+  gain needs per-pair training (a shared adapter trained with the same changes is no better)
+  and the neighbours (with random pairs it is lost).
+- **Test** (26 pairs, read once, `results/ttt/test_v2_round2/comparison.md`): the same
+  comparison gives 0.00071 (interval [0.00003, 0.00118], 17 of 26 pairs), a median wMSE of
+  0.0106 against 0.0108. The additive baseline still wins on 20 of 26 pairs.
+- **A post-hoc blend that did not hold up:** on validation, adding a share of STACK's change
+  to the additive baseline (weights fitted on the other pairs) looked slightly better than
+  the additive baseline alone. On test, all of that gain came from shrinking the additive
+  change: removing STACK's term changed nothing (`results/ttt/val_v2_round2/blend.md`).
+- **Where it ran:** the round-2 validation runs ran on a Colab A100, with a rerun of the
+  registered `shared_ttt` that matched the local run (10 / 3 / 8 pairs); the W = 300 check
+  and the test run ran on the local GPU.
+
 ## From the paper to STACK
 
 | Akyürek et al. | Here |
