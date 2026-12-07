@@ -23,6 +23,7 @@ RUNS = {  # label -> (run folder, model as scores.csv names it)
     "additive": (VAL / "ttt_lr3e-4_steps250", "additive"),
     "shared": (VAL / "shared_all_cross_cell_lr3e-4", "shared_T1_diff"),
     "shared_ttt": (VAL / "ttt_lr3e-4_steps250", "shared_ttt_T1_diff"),
+    "shared_ttt, Colab rerun": (OUT / "registered_shared_ttt_colab", "shared_ttt_T1_diff"),
     "pseudobulk": (OUT / "mean_shared_ttt", "shared_ttt_T1_diff"),
     "own tasks": (OUT / "own_shared_ttt", "shared_ttt_T1_diff"),
     "both": (OUT / "own_mean_shared_ttt", "shared_ttt_T1_diff"),
@@ -35,9 +36,13 @@ RUNS = {  # label -> (run folder, model as scores.csv names it)
     "both (raw)": (OUT / "own_mean_shared_ttt", "shared_ttt_T1_raw"),
 }
 COMPARISONS = [  # (A, B)
+    ("shared_ttt, Colab rerun", "shared_ttt"),
     ("pseudobulk", "shared_ttt"),
     ("own tasks", "shared_ttt"),
     ("both", "shared_ttt"),
+    ("pseudobulk", "shared_ttt, Colab rerun"),
+    ("own tasks", "shared_ttt, Colab rerun"),
+    ("both", "shared_ttt, Colab rerun"),
     ("both", "both, random pairs"),
     ("both, W = 300", "shared_ttt"),
     ("both, W = 300", "both"),

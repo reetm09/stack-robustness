@@ -343,6 +343,11 @@ still untouched, and no selection rule changed.
     at a median of 3.72 over its 20 pairs that have them, which would give about 200. So as a
     check on W, the run with both changes is repeated at W = 300
     (`own_mean_shared_ttt_W300`), read the same way and reported beside the W = 100 run.
+  - **Where they ran:** the four TTT runs and the shared-adapter run ran together on a Colab
+    A100, with the same code and lockfile (torch 2.15.0+cu132) as the local RTX 4060 that ran
+    the registered runs. The registered `shared_ttt` was rerun there as a same-machine control
+    (`registered_shared_ttt_colab`), and each TTT variant is also compared with that rerun.
+    The W = 300 check ran on the local GPU.
   - **The same changes for the shared adapter**, so a gain can be traced to per-pair training
     or to the loss and tasks: a fifth run trains a new validation shared adapter with the
     pseudobulk term at the same W and every single's own tasks (`--shared-mean-weight W
