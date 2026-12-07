@@ -2,7 +2,7 @@
 
 The prediction files are too large for GitHub (37–203 MB each, 799 MB in total), so they are on Box:
 
-**Box folder:** BOX_LINK_HERE
+**Box folder:** https://ucsf.box.com/s/skmyr9ahazo4zj2y9nsmg5pjlcbnzmf6
 
 Folder layout: `val/` (1,887 validation perturbations) and `test/` (1,887 held-out test perturbations).
 Each file is exactly the file that was scored (byte-identical to the run outputs; check with the checksums below).
