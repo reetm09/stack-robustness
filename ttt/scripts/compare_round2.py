@@ -27,6 +27,8 @@ RUNS = {  # label -> (run folder, model as scores.csv names it)
     "own tasks": (OUT / "own_shared_ttt", "shared_ttt_T1_diff"),
     "both": (OUT / "own_mean_shared_ttt", "shared_ttt_T1_diff"),
     "both, random pairs": (OUT / "own_mean_shared_ttt_random", "shared_ttt_random_T1_diff"),
+    "shared, both": (OUT / "shared_own_mean", "shared_T1_diff"),
+    "shared, both + TTT, both": (OUT / "shared_own_mean", "shared_ttt_T1_diff"),
     "shared_ttt (raw)": (VAL / "ttt_lr3e-4_steps250", "shared_ttt_T1_raw"),
     "pseudobulk (raw)": (OUT / "mean_shared_ttt", "shared_ttt_T1_raw"),
     "both (raw)": (OUT / "own_mean_shared_ttt", "shared_ttt_T1_raw"),
@@ -41,6 +43,10 @@ COMPARISONS = [  # (A, B)
     ("both", "additive"),
     ("pseudobulk", "additive"),
     ("both (raw)", "both"),
+    ("shared, both", "shared"),
+    ("shared, both + TTT, both", "shared, both"),
+    ("shared, both + TTT, both", "both"),
+    ("shared, both + TTT, both", "additive"),
 ]
 
 

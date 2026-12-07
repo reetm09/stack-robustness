@@ -32,11 +32,13 @@ def neighbours(double: str, train_doubles) -> list:
     return [d for d in train_doubles if genes & set(d.split("+"))]
 
 
-def shared_tasks(train_doubles, null: bool = False) -> list:
+def shared_tasks(train_doubles, null: bool = False, singles=()) -> list:
     """Every training double in both prompt orders: the tasks of one shared adapter, the
-    spec's context-level adapter and Study 2's fine-tuned STACK."""
+    spec's context-level adapter and Study 2's fine-tuned STACK. `singles` adds each one's
+    transfer and identity tasks (own_tasks; exploratory)."""
     tasks = [task for double in train_doubles for task in _both_orders(double)]
-    return tasks + ([Task(CONTROL, CONTROL, CONTROL)] if null else [])
+    tasks += [Task(CONTROL, CONTROL, CONTROL)] if null else []
+    return tasks + [Task(g, CONTROL, g) for g in singles] + [Task(CONTROL, g, g) for g in singles]
 
 
 def norman_tasks(double: str, train_doubles, null: bool = False, own: bool = False) -> list:

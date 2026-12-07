@@ -128,6 +128,10 @@ def main() -> None:
     parser.add_argument("--mean-weight", type=float, default=0.0,
                         help="weight of a pseudobulk term (objective.pseudobulk_loss) added to the TTT arms' loss "
                              "(exploratory; 0, the registered loss, leaves it out)")
+    parser.add_argument("--shared-mean-weight", type=float, default=0.0,
+                        help="--mean-weight for training the shared adapter (exploratory)")
+    parser.add_argument("--shared-own-tasks", action="store_true",
+                        help="add every single's transfer and identity tasks to the shared adapter's (exploratory)")
     parser.add_argument("--own-tasks", action="store_true",
                         help="add the held-out double's own single-perturbation tasks (tasks.own_tasks) to every "
                              "TTT arm (exploratory)")
@@ -202,20 +206,24 @@ def main() -> None:
     shared, cls_shared = None, None
     if any(arm.startswith("shared") for arm in args.arms):
         path = args.shared_adapter or args.out / "shared_adapter.pt"
+        shared_config = config(args.shared_steps, args.shared_lr)
+        if args.shared_mean_weight:
+            shared_config = replace(shared_config, weights=replace(shared_config.weights, mean=args.shared_mean_weight))
         settings = {"scope": args.scope, "rank": args.rank, "alpha": args.alpha, "holdout": args.holdout,
-                    "null": null, "aliases": not args.no_aliases, **asdict(config(args.shared_steps, args.shared_lr))}
+                    "null": null, "aliases": not args.no_aliases, **asdict(shared_config)}
         if settings["weights"].get("mean") == 0.0:  # as saved before the pseudobulk term existed
             del settings["weights"]["mean"]
         settings["weights"] = str(settings["weights"])
+        if args.shared_own_tasks:  # absent, as before, for adapters trained without them
+            settings["own_tasks"] = True
         if path.exists():
             saved = torch.load(path, map_location=device, weights_only=True)
             assert saved["settings"] == settings, f"{path} was trained with other settings: {saved['settings']}"
             shared, cls_shared = saved["adapters"], saved["cls"]
             log(f"loaded the shared adapter from {path}")
         else:
-            tasks = shared_tasks(train_doubles, null=null)
+            tasks = shared_tasks(train_doubles, null=null, singles=singles if args.shared_own_tasks else ())
             assert not {t.target for t in tasks} & set(held_out), "held-out doubles must never be trained on"
-            shared_config = config(args.shared_steps, args.shared_lr)
             monitor = None
             if monitored:
                 probe = sorted(np.random.default_rng(args.seed).choice(train_doubles, len(monitored), replace=False).tolist())

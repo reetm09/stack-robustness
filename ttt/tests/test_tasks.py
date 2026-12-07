@@ -229,3 +229,13 @@ def test_task_rows_split_a_singles_adapt_cells_between_its_two_roles_and_never_u
     prompt, query, target = task_rows(Task("control", "A", "A"), pools, condition)
     assert prompt.tolist() == pools[("control", "prompt")].tolist()
     assert sorted(query.tolist() + target.tolist()) == [0, 1, 2, 3] and not set(query) & set(target)
+
+
+def test_shared_tasks_can_add_every_singles_own_transfer_and_identity_tasks():
+    from stack_ttt.tasks import shared_tasks
+
+    registered = shared_tasks(["A+C"], null=True)
+    assert shared_tasks(["A+C"], null=True, singles=["A", "C"]) == registered + [
+        Task("A", "control", "A"), Task("C", "control", "C"), Task("control", "A", "A"), Task("control", "C", "C"),
+    ]
+    assert shared_tasks(["A+C"], null=True, singles=()) == registered
