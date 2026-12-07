@@ -335,6 +335,14 @@ still untouched, and no selection rule changed.
     of the neighbours. W is set from a 2-pair smoke run's loss sizes, before any validation
     score is read: W times the pseudobulk loss should start at about a third of the pair
     tasks' loss. Outputs are in `results/ttt/val_v2_round2/`.
+  - **W = 100**, set on 2026-12-07 from the smoke run (2 pairs, 25 steps, own tasks, W = 1),
+    before any round-2 score existed. Averaged over the first fifth of their steps, the pair
+    tasks' loss started at 0.82 and 2.79 and their pseudobulk loss at 0.0044 and 0.0075, so
+    a third of the mean pair loss over the mean pseudobulk loss is 1.80 / 3 / 0.0060 = 100.
+    Those start values average only a few steps each. The registered run's pair tasks start
+    at a median of 3.72 over its 20 pairs that have them, which would give about 200. So as a
+    check on W, the run with both changes is repeated at W = 300
+    (`own_mean_shared_ttt_W300`), read the same way and reported beside the W = 100 run.
   - **The same changes for the shared adapter**, so a gain can be traced to per-pair training
     or to the loss and tasks: a fifth run trains a new validation shared adapter with the
     pseudobulk term at the same W and every single's own tasks (`--shared-mean-weight W
