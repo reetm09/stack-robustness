@@ -13,8 +13,10 @@ Median wmse on `stack_genes` (lower is better), T = 1, diff-scored unless marked
 | both | 21 | 0.01518 |
 | both, random pairs | 21 | 0.01528 |
 | both, W = 300 | 21 | 0.01325 |
-| both, W = 1000 | pending |  |
-| both, W = 300, 8 draws | pending |  |
+| both, W = 1000 | 21 | 0.01165 |
+| both, W = 300, 8 draws | 21 | 0.01311 |
+| both, W = 3000 | pending |  |
+| both, W = 10000 | pending |  |
 | shared, both | 21 | 0.01685 |
 | shared, both + TTT, both | 21 | 0.01452 |
 | shared_ttt (raw) | 21 | 0.01572 |
@@ -37,9 +39,17 @@ B minus A per pair, so positive means A is better; bootstrap 95% interval for th
 | both vs both, random pairs | 21 | +0.00083 | [+0.00011, +0.00157] | 15 / 1 / 5 |
 | both, W = 300 vs shared_ttt | 21 | +0.00128 | [+0.00055, +0.00233] | 18 / 1 / 2 |
 | both, W = 300 vs both | 21 | +0.00018 | [-0.00018, +0.00096] | 12 / 1 / 8 |
-| both, W = 1000 vs shared_ttt | pending | | | |
-| both, W = 1000 vs both, W = 300 | pending | | | |
-| both, W = 300, 8 draws vs both, W = 300 | pending | | | |
+| both, W = 1000 vs shared_ttt | 21 | +0.00186 | [+0.00085, +0.00291] | 19 / 0 / 2 |
+| both, W = 1000 vs both, W = 300 | 21 | +0.00046 | [+0.00021, +0.00069] | 16 / 4 / 1 |
+| both, W = 300, 8 draws vs both, W = 300 | 21 | -0.00001 | [-0.00004, +0.00002] | 4 / 13 / 4 |
+| both, W = 1000 vs additive | 21 | -0.00393 | [-0.00674, -0.00271] | 2 / 0 / 19 |
+| both, W = 3000 vs both, W = 1000 | pending | | | |
+| both, W = 10000 vs both, W = 1000 | pending | | | |
+| both, W = 10000 vs both, W = 3000 | pending | | | |
+| both, W = 3000 vs shared_ttt | pending | | | |
+| both, W = 10000 vs shared_ttt | pending | | | |
+| both, W = 3000 vs additive | pending | | | |
+| both, W = 10000 vs additive | pending | | | |
 | both vs shared | 21 | +0.00137 | [+0.00082, +0.00234] | 19 / 0 / 2 |
 | shared_ttt vs shared | 21 | +0.00058 | [-0.00009, +0.00132] | 14 / 2 / 5 |
 | both vs additive | 21 | -0.00624 | [-0.00752, -0.00395] | 2 / 0 / 19 |

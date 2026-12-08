@@ -429,3 +429,26 @@ still untouched, and no selection rule changed.
     blend question, it is not rebuilt (`results/ttt/val_v2_round2/linear_prior.md`). Before
     their results existed, the W = 1000 and 8-draw runs were switched to being read mainly
     for TTT's own wMSE, beside W = 100 and W = 300 (`compare_round2.py`).
+  - **W = 1000 and 8 draws (validation, 2026-12-07)** (`comparison.md`, `shift_size.md`,
+    `blend.md` in `results/ttt/val_v2_round2/`). Raising W keeps lowering TTT's own error:
+    median wMSE 0.01518 at W = 100, 0.01325 at W = 300 and 0.01165 at W = 1000, against
+    0.01544 for the registered `shared_ttt`. W = 1000 beats the registered `shared_ttt` by a
+    paired median of 0.00186 (interval [0.00085, 0.00291], 19 of 21 pairs) and W = 300 by
+    0.00046 (interval [0.00021, 0.00069], 16 / 4 / 1). Predicting with 8 draws instead of 2
+    changes nothing (-0.00001, interval [-0.00004, 0.00002], 4 / 13 / 4), so sampling noise
+    is not what holds TTT back. The predicted change grows (projection on the additive shift
+    0.45, against 0.33 for `shared_ttt`) but stays under half the additive one, and the
+    additive baseline (0.00935) still beats W = 1000 on 19 of 21 pairs. STACK's weight in
+    the blend rises to l = 0.48, but the test result above showed the blend's gain to be
+    shrinkage, so the blend is not followed further.
+  - **A larger W (validation only, exploratory, registered 2026-12-07 before running).**
+    Because TTT's own error fell at each step from W = 100 to 300 to 1000, both changes are
+    run at W = 3000 (`own_mean_shared_ttt_W3000`) and W = 10000
+    (`own_mean_shared_ttt_W10000`), with the W = 1000 run's settings otherwise, on the local
+    GPU. AdamW's updates barely change when the whole loss is scaled, so at W = 10000, where
+    the pseudobulk term starts about 30 times the pair tasks' loss, training is close to
+    using the pseudobulk term alone. They are read with `compare_round2.py` against W = 1000,
+    the registered `shared_ttt` and the additive baseline, and with `diagnose_shift.py
+    --round2`. Of W = 1000, 3000 and 10000, the one with the lowest validation median is the
+    candidate for any further test run. That run would be a third read of the test pairs, so
+    it is not run without its own registration here.
