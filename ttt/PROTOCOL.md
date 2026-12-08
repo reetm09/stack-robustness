@@ -494,3 +494,14 @@ still untouched, and no selection rule changed.
     `compare_round2.py`; it has not read any test predictions. These pairs were scored
     twice before, so the result is exploratory whatever it shows, and no setting is chosen
     from it.
+  - **Third read: result on the 26 test doubles (read once, 2026-12-07, exploratory)**
+    (`results/ttt/test_v2_round2/comparison_W10000.md`). W = 10000 lowers TTT's test error
+    as it did on validation: median wMSE 0.00909, against 0.01059 at W = 100, 0.01078 for
+    the registered `shared_ttt` and 0.01276 for the shared adapter. It beats W = 100 by a
+    paired median of 0.00060 (interval [0.00019, 0.00097], 18 / 4 / 4; strictly lower on 20
+    of 26), the registered `shared_ttt` by 0.00136 (interval [0.00025, 0.00215],
+    20 / 4 / 2; 22 of 26) and the shared adapter by 0.00234 (interval [0.00122, 0.00327],
+    23 / 2 / 1; 25 of 26). The additive baseline (0.00679) still beats it, by a paired
+    median of 0.00402 (interval [0.00128, 0.01233]), on 19 of 26 pairs (19 / 1 / 6 with
+    ties). The test doubles have now been scored three times, so this agrees with the
+    validation ordering but is not a clean held-out result.

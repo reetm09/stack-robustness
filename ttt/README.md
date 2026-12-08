@@ -152,11 +152,19 @@ PROTOCOL.md, "Exploratory round 2".
   0.0094 for the additive baseline, which still beats W = 10000 on 19 of 21 pairs. The
   predicted change grows from 0.33 to 0.50 of the additive one. Predicting with 8 draws
   instead of 2 changes nothing, and a higher TTT learning rate (1e-3) at W = 10000 is worse
-  (0.0141) without fitting the training tasks any better. None of these runs has been
-  scored on test.
+  (0.0141) without fitting the training tasks any better.
+- **A third test read** (W = 10000, registered first and read once,
+  `results/ttt/test_v2_round2/comparison_W10000.md`): the test median wMSE falls to 0.0091,
+  against 0.0106 at W = 100 and 0.0108 for the registered `shared_ttt`, and W = 10000 beats
+  W = 100 on 20 of 26 pairs (paired median 0.00060, interval [0.00019, 0.00097]). The
+  additive baseline (0.0068) still wins on 19 of 26 pairs. The test pairs have now been
+  scored three times, so this is exploratory.
+- **Poster figure:** `uv run python scripts/poster_ttt_figure.py [--with-W10000]` draws the
+  test medians with bootstrap intervals and paired win counts from the saved scores
+  (`results/ttt/poster/`).
 - **Where it ran:** the round-2 validation runs ran on a Colab A100, with a rerun of the
   registered `shared_ttt` that matched the local run (10 / 3 / 8 pairs); the larger-weight
-  checks and the test run ran on the local GPU.
+  checks and both round-2 test runs ran on the local GPU.
 
 ## From the paper to STACK
 

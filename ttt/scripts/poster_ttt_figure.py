@@ -52,7 +52,7 @@ def main() -> None:
         ("+ average-\nprofile loss*", scores(ROUND2 / "own_mean_shared_ttt", "shared_ttt_T1_diff"), BLUES[3], True),
     ]
     if args.with_W10000:
-        conditions.append(("+ loss weight\n×100*", scores(ROUND2 / "own_mean_shared_ttt_W10000", "shared_ttt_T1_diff"),
+        conditions.append(("+ 100× loss\nweight*", scores(ROUND2 / "own_mean_shared_ttt_W10000", "shared_ttt_T1_diff"),
                            BLUES[4], True))
     conditions.append(("Additive\nbaseline", scores(TEST, "additive"), GREY, False))
     duplicate = scores(TEST, "interpolated_duplicate")
