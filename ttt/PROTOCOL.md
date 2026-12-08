@@ -481,3 +481,16 @@ still untouched, and no selection rule changed.
     0.0021), so a larger step does not fit the training tasks better, and the step size is
     not what limits TTT. Whether that level is the noise of averaging one window's cells
     was not measured. W = 10000 at 3e-4 stays the candidate for any further test run.
+  - **Third read of the test pairs: W = 10000 (exploratory, registered 2026-12-07 before it
+    runs).** `shared_ttt` with both changes at W = 10000, the candidate under the rule
+    above, on the 26 test doubles, from the registered test shared adapter
+    (`results/ttt/test_v2/shared_adapter.pt`), with the second read's settings otherwise
+    (250 steps at 3e-4, own tasks, T = 1, 2 draws, seed 0), on the local GPU. Output:
+    `results/ttt/test_v2_round2/own_mean_shared_ttt_W10000/`.
+    `scripts/compare_round2_test_W10000.py` reads it once, by the validation rules, against
+    the registered test run's `shared_ttt` and `shared`, the second read (W = 100) and the
+    additive baseline, with wins counted both with 1% ties and strictly. That script was
+    checked only on the validation runs (`--check-on-val`), where it reproduces
+    `compare_round2.py`; it has not read any test predictions. These pairs were scored
+    twice before, so the result is exploratory whatever it shows, and no setting is chosen
+    from it.
