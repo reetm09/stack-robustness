@@ -146,9 +146,15 @@ PROTOCOL.md, "Exploratory round 2".
   to the additive baseline (weights fitted on the other pairs) looked slightly better than
   the additive baseline alone. On test, all of that gain came from shrinking the additive
   change: removing STACK's term changed nothing (`results/ttt/val_v2_round2/blend.md`).
+- **Larger weights (validation only, after the test run):** raising W keeps lowering TTT's
+  error, by less each time: median wMSE 0.0152 at W = 100, 0.0133 at 300, 0.0116 at 1000,
+  0.0109 at 3000 and 0.0105 at 10000, against 0.0154 for the registered `shared_ttt` and
+  0.0094 for the additive baseline, which still beats W = 10000 on 19 of 21 pairs. The
+  predicted change grows from 0.33 to 0.50 of the additive one. Predicting with 8 draws
+  instead of 2 changes nothing. None of these weights has been scored on test.
 - **Where it ran:** the round-2 validation runs ran on a Colab A100, with a rerun of the
-  registered `shared_ttt` that matched the local run (10 / 3 / 8 pairs); the W = 300 check
-  and the test run ran on the local GPU.
+  registered `shared_ttt` that matched the local run (10 / 3 / 8 pairs); the larger-weight
+  checks and the test run ran on the local GPU.
 
 ## From the paper to STACK
 

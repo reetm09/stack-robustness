@@ -452,3 +452,14 @@ still untouched, and no selection rule changed.
     --round2`. Of W = 1000, 3000 and 10000, the one with the lowest validation median is the
     candidate for any further test run. That run would be a third read of the test pairs, so
     it is not run without its own registration here.
+  - **W = 3000 and 10000 (validation, 2026-12-07)** (`comparison.md`, `shift_size.md` in
+    `results/ttt/val_v2_round2/`). TTT's own error keeps falling, by less at each step:
+    median wMSE 0.01087 at W = 3000 and 0.01049 at W = 10000, against 0.01165 at W = 1000
+    and 0.01544 for the registered `shared_ttt`. W = 3000 beats W = 1000 by a paired median
+    of 0.00029 (interval [0.00016, 0.00049], 16 / 5 / 0), W = 10000 beats W = 3000 by
+    0.00011 (interval [0.00003, 0.00019], 9 / 11 / 1), and W = 10000 beats the registered
+    `shared_ttt` by 0.00233 (interval [0.00115, 0.00320], 19 / 0 / 2). The predicted change
+    grows only a little (projection on the additive shift 0.48 at W = 3000 and 0.50 at
+    W = 10000; its cosine with the true change is 0.76 at all three weights), and the
+    additive baseline (0.00935) still beats both on 19 of 21 pairs. By the rule above,
+    W = 10000 is the candidate for any further test run; no such run has been registered.
