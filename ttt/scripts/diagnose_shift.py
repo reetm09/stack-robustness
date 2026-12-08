@@ -46,6 +46,7 @@ ROUND2_RUNS = {  # PROTOCOL.md, "Exploratory round 2"
     "both, W = 300, 8 draws": (ROUND2 / "own_mean_shared_ttt_W300_draws8", "shared_ttt"),
     "both, W = 3000": (ROUND2 / "own_mean_shared_ttt_W3000", "shared_ttt"),
     "both, W = 10000": (ROUND2 / "own_mean_shared_ttt_W10000", "shared_ttt"),
+    "both, W = 10000, lr 1e-3": (ROUND2 / "own_mean_shared_ttt_W10000_lr1e-3", "shared_ttt"),
     "both, random pairs": (ROUND2 / "own_mean_shared_ttt_random", "shared_ttt_random"),
     "shared, both": (ROUND2 / "shared_own_mean", "shared"),
     "shared, both + TTT, both": (ROUND2 / "shared_own_mean", "shared_ttt"),

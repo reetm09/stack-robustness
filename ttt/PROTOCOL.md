@@ -463,3 +463,13 @@ still untouched, and no selection rule changed.
     W = 10000; its cosine with the true change is 0.76 at all three weights), and the
     additive baseline (0.00935) still beats both on 19 of 21 pairs. By the rule above,
     W = 10000 is the candidate for any further test run; no such run has been registered.
+  - **A higher TTT learning rate at W = 10000 (validation only, exploratory, registered
+    2026-12-07 before running).** The training tasks' average-profile loss falls by about
+    the same amount at W = 1000, 3000 and 10000 (for neighbour pairs, a median 0.0046 over
+    the first fifth of the steps and 0.0031 over the last fifth, from `pairs/*.json`), and
+    ends above the null task's 0.0021, so the step size, not the weight, may be what limits
+    the fit. W = 10000 is therefore run with `--ttt-lr 1e-3` instead of 3e-4
+    (`own_mean_shared_ttt_W10000_lr1e-3`), with settings otherwise unchanged, on the local
+    GPU. It is read with `compare_round2.py` against W = 10000 at 3e-4, the registered
+    `shared_ttt` and the additive baseline, and with `diagnose_shift.py --round2`. A test
+    run would again need its own registration here.
