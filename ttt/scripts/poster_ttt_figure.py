@@ -46,8 +46,8 @@ def main() -> None:
     args = parser.parse_args()
 
     conditions = [  # tick label, values, colour, exploratory
-        ("Frozen\nSTACK", scores(TEST, "icl_T1_diff"), BLUES[0], False),
-        ("Shared\nadapter", scores(TEST, "shared_T1_diff"), BLUES[1], False),
+        ("Zero-shot\nSTACK", scores(TEST, "icl_T1_diff"), BLUES[0], False),
+        ("STACK +\nLoRA", scores(TEST, "shared_T1_diff"), BLUES[1], False),
         ("+ per-pair\nTTT", scores(TEST, "shared_ttt_T1_diff"), BLUES[2], False),
         ("+ average-\nprofile loss*", scores(ROUND2 / "own_mean_shared_ttt", "shared_ttt_T1_diff"), BLUES[3], True),
     ]
@@ -101,7 +101,7 @@ def main() -> None:
     ax.set_xticks(x, [c[0] for c in conditions], fontsize=9)
     ax.set_xlim(x[0] - 0.55, x[-1] + 0.55)
     ax.set_ylim(0, max(levels) + 6)
-    ax.set_ylabel(r"Median wMSE on test pairs ($\times10^{-3}$)")
+    ax.set_ylabel(r"Median wMSE, $\times10^{-3}$ (lower is better)")
     ax.spines[["top", "right"]].set_visible(False)
     ax.tick_params(axis="x", length=0, pad=5)
     fig.tight_layout()
