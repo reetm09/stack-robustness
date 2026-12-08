@@ -151,7 +151,9 @@ PROTOCOL.md, "Exploratory round 2".
   0.0109 at 3000 and 0.0105 at 10000, against 0.0154 for the registered `shared_ttt` and
   0.0094 for the additive baseline, which still beats W = 10000 on 19 of 21 pairs. The
   predicted change grows from 0.33 to 0.50 of the additive one. Predicting with 8 draws
-  instead of 2 changes nothing. None of these weights has been scored on test.
+  instead of 2 changes nothing, and a higher TTT learning rate (1e-3) at W = 10000 is worse
+  (0.0141) without fitting the training tasks any better. None of these runs has been
+  scored on test.
 - **Where it ran:** the round-2 validation runs ran on a Colab A100, with a rerun of the
   registered `shared_ttt` that matched the local run (10 / 3 / 8 pairs); the larger-weight
   checks and the test run ran on the local GPU.

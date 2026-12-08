@@ -17,6 +17,7 @@ Median wmse on `stack_genes` (lower is better), T = 1, diff-scored unless marked
 | both, W = 300, 8 draws | 21 | 0.01311 |
 | both, W = 3000 | 21 | 0.01087 |
 | both, W = 10000 | 21 | 0.01049 |
+| both, W = 10000, lr 1e-3 | 21 | 0.01406 |
 | shared, both | 21 | 0.01685 |
 | shared, both + TTT, both | 21 | 0.01452 |
 | shared_ttt (raw) | 21 | 0.01572 |
@@ -50,6 +51,9 @@ B minus A per pair, so positive means A is better; bootstrap 95% interval for th
 | both, W = 10000 vs shared_ttt | 21 | +0.00233 | [+0.00115, +0.00320] | 19 / 0 / 2 |
 | both, W = 3000 vs additive | 21 | -0.00343 | [-0.00675, -0.00193] | 2 / 0 / 19 |
 | both, W = 10000 vs additive | 21 | -0.00325 | [-0.00680, -0.00155] | 2 / 0 / 19 |
+| both, W = 10000, lr 1e-3 vs both, W = 10000 | 21 | -0.00018 | [-0.00108, -0.00000] | 5 / 3 / 13 |
+| both, W = 10000, lr 1e-3 vs shared_ttt | 21 | +0.00202 | [+0.00101, +0.00323] | 18 / 0 / 3 |
+| both, W = 10000, lr 1e-3 vs additive | 21 | -0.00428 | [-0.00716, -0.00285] | 2 / 0 / 19 |
 | both vs shared | 21 | +0.00137 | [+0.00082, +0.00234] | 19 / 0 / 2 |
 | shared_ttt vs shared | 21 | +0.00058 | [-0.00009, +0.00132] | 14 / 2 / 5 |
 | both vs additive | 21 | -0.00624 | [-0.00752, -0.00395] | 2 / 0 / 19 |

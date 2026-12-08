@@ -473,3 +473,11 @@ still untouched, and no selection rule changed.
     GPU. It is read with `compare_round2.py` against W = 10000 at 3e-4, the registered
     `shared_ttt` and the additive baseline, and with `diagnose_shift.py --round2`. A test
     run would again need its own registration here.
+  - **Learning rate 1e-3 at W = 10000 (validation, 2026-12-07)** (`comparison.md`,
+    `shift_size.md`). Worse: median wMSE 0.01406 against 0.01049 at 3e-4 (paired median
+    -0.00018, interval [-0.00108, -0.00000], 5 / 3 / 13), with a smaller predicted change
+    (projection 0.38 against 0.50). The training tasks' average-profile loss ends where it
+    did at 3e-4 (over the last fifth of the steps, neighbour pairs 0.0030 and the null task
+    0.0021), so a larger step does not fit the training tasks better, and the step size is
+    not what limits TTT. Whether that level is the noise of averaging one window's cells
+    was not measured. W = 10000 at 3e-4 stays the candidate for any further test run.
