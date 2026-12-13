@@ -3,6 +3,7 @@
     python -m stack_quality.run                        # everything (resumes finished conditions)
     python -m stack_quality.run --only clean --limit-drugs 2 --tag pilot   # timing pilot
     python -m stack_quality.run --skip-stack           # re-run tabular models and scoring only
+    python -m stack_quality.run --prompt-draws 10      # add draws to the prompt-size arm only
 
 Run from the repo root. One process, one model on the GPU at a time: STACK for every condition,
 then (after STACK is freed) TabPFN, then scoring on the CPU.
@@ -169,6 +170,7 @@ def main() -> None:
     parser.add_argument("--draws", type=int, default=2)
     parser.add_argument("--clean-draws", type=int, default=3)
     parser.add_argument("--plate-draws", type=int, default=5)
+    parser.add_argument("--prompt-draws", type=int, default=None, help="draws of the prompt-size arm (default --draws)")
     parser.add_argument("--num-steps", type=int, default=1, help="STACK generation steps T")
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--tabular", nargs="*", default=["tabpfn", "ridge", "knn"])
@@ -193,7 +195,7 @@ def main() -> None:
         log(f"saved prepared contexts to {args.work}")
     hvg_panel = next(p for p in next(iter(prep.contexts.values())).panels if p.startswith("hvg"))
 
-    conditions = default_conditions(args.draws, args.clean_draws, args.plate_draws)
+    conditions = default_conditions(args.draws, args.clean_draws, args.plate_draws, args.prompt_draws)
     if args.only:
         conditions = [c for c in conditions if c.name in args.only]
     if not args.skip_stack:

@@ -221,3 +221,4 @@ __marimo__/
 
 # Datasets and model checkpoints (large, downloaded)
 data/
+logs/

@@ -46,10 +46,13 @@ class Condition:
 BOTH_PLATES = ("Belinostat", "Dabrafenib")
 
 
-def default_conditions(draws: int = 2, clean_draws: int = 3, plate_draws: int = 5) -> list:
+def default_conditions(draws: int = 2, clean_draws: int = 3, plate_draws: int = 5,
+                       prompt_draws: int | None = None) -> list:
+    """`prompt_draws` (default `draws`): draws of the prompt-size arm. Its 16-128 cells are a
+    small share of each drug's 318-533 T/NK cells, so its draws are mostly different cells."""
     out = [Condition("clean", "clean", draws=clean_draws)]
     for n in (16, 32, 64, 128):
-        out.append(Condition(f"prompt_n{n}", "prompt_size", n, n_prompt=n, draws=draws))
+        out.append(Condition(f"prompt_n{n}", "prompt_size", n, n_prompt=n, draws=prompt_draws or draws))
     for n in (16, 32, 64, 128):
         out.append(Condition(f"query_n{n}", "query_size", n, n_query=n, draws=draws))
     for target in ("prompt", "query", "both"):
