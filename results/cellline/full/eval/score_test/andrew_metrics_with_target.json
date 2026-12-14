@@ -1,0 +1,304 @@
+{
+ "all": {
+  "perturbations": 1887,
+  "median": {
+   "pearson_deltactrl": {
+    "zeroshot": 0.00832,
+    "lora": 0.0142,
+    "mlp": 0.01389,
+    "mean_baseline": -0.00375,
+    "control_baseline": NaN
+   },
+   "spearman_deltactrl_de": {
+    "zeroshot": 0.0,
+    "lora": 0.16839,
+    "mlp": 0.21933,
+    "mean_baseline": 0.04328,
+    "control_baseline": NaN
+   },
+   "de_pr_auc": {
+    "zeroshot": 0.00081,
+    "lora": 0.00082,
+    "mlp": 0.0009,
+    "mean_baseline": 0.00082,
+    "control_baseline": 7e-05
+   },
+   "direction_agreement": {
+    "zeroshot": 0.51907,
+    "lora": 0.5,
+    "mlp": 0.57738,
+    "mean_baseline": 0.5,
+    "control_baseline": 0.0
+   },
+   "top_overlap": {
+    "zeroshot": 0.0,
+    "lora": 0.0,
+    "mlp": 0.0,
+    "mean_baseline": 0.0,
+    "control_baseline": 0.0
+   },
+   "mse": {
+    "zeroshot": 0.00036,
+    "lora": 0.00034,
+    "mlp": 0.00037,
+    "mean_baseline": 0.00037,
+    "control_baseline": 0.00034
+   },
+   "mae": {
+    "zeroshot": 0.01117,
+    "lora": 0.01069,
+    "mlp": 0.01116,
+    "mean_baseline": 0.01114,
+    "control_baseline": 0.01068
+   },
+   "wmse": {
+    "zeroshot": 0.00147,
+    "lora": 0.00146,
+    "mlp": 0.00147,
+    "mean_baseline": 0.00149,
+    "control_baseline": 0.00145
+   },
+   "pearson_deltapert": {
+    "zeroshot": 0.21683,
+    "lora": 0.27605,
+    "mlp": 0.05657,
+    "mean_baseline": NaN,
+    "control_baseline": 0.27861
+   },
+   "pearson_deltactrl_top": {
+    "zeroshot": 0.04513,
+    "lora": 0.05169,
+    "mlp": 0.04352,
+    "mean_baseline": -0.00708,
+    "control_baseline": NaN
+   },
+   "pearson_deltapert_top": {
+    "zeroshot": 0.11899,
+    "lora": 0.12017,
+    "mlp": 0.142,
+    "mean_baseline": NaN,
+    "control_baseline": 0.10948
+   },
+   "nir": {
+    "zeroshot": 0.51113,
+    "lora": 0.50212,
+    "mlp": 0.52174,
+    "mean_baseline": 0.5,
+    "control_baseline": 0.5
+   }
+  },
+  "gap_closed": {
+   "pearson_deltactrl": {
+    "zeroshot": 0.0136,
+    "lora": 0.0212,
+    "mlp": 0.0161
+   },
+   "spearman_deltactrl_de": {
+    "zeroshot": -0.0324,
+    "lora": 0.0307,
+    "mlp": 0.0102
+   },
+   "de_pr_auc": {
+    "zeroshot": 0.0001,
+    "lora": 0.0001,
+    "mlp": 0.0001
+   },
+   "direction_agreement": {
+    "zeroshot": 0.0,
+    "lora": 0.0,
+    "mlp": 0.0
+   },
+   "top_overlap": {
+    "zeroshot": 0.0,
+    "lora": 0.0,
+    "mlp": 0.0
+   },
+   "mse": {
+    "zeroshot": 0.0198,
+    "lora": 0.0744,
+    "mlp": 0.0004
+   },
+   "mae": {
+    "zeroshot": 0.0022,
+    "lora": 0.0404,
+    "mlp": -0.0003
+   },
+   "wmse": {
+    "zeroshot": 0.0128,
+    "lora": 0.0269,
+    "mlp": 0.006
+   },
+   "pearson_deltapert": {
+    "zeroshot": -0.0875,
+    "lora": -0.0046,
+    "mlp": -0.3165
+   },
+   "pearson_deltactrl_top": {
+    "zeroshot": 0.0576,
+    "lora": 0.0558,
+    "mlp": 0.0397
+   },
+   "pearson_deltapert_top": {
+    "zeroshot": 0.0017,
+    "lora": 0.0063,
+    "mlp": 0.0278
+   },
+   "nir": {
+    "zeroshot": 0.0044,
+    "lora": 0.0029,
+    "mlp": 0.0134
+   }
+  }
+ },
+ "de10": {
+  "perturbations": 114,
+  "median": {
+   "pearson_deltactrl": {
+    "zeroshot": 0.00751,
+    "lora": 0.05453,
+    "mlp": 0.13162,
+    "mean_baseline": 0.00992,
+    "control_baseline": NaN
+   },
+   "spearman_deltactrl_de": {
+    "zeroshot": -0.00031,
+    "lora": 0.16839,
+    "mlp": 0.31471,
+    "mean_baseline": 0.03794,
+    "control_baseline": NaN
+   },
+   "de_pr_auc": {
+    "zeroshot": 0.03478,
+    "lora": 0.02798,
+    "mlp": 0.02105,
+    "mean_baseline": 0.01082,
+    "control_baseline": 0.00201
+   },
+   "direction_agreement": {
+    "zeroshot": 0.51149,
+    "lora": 0.58177,
+    "mlp": 0.64739,
+    "mean_baseline": 0.51815,
+    "control_baseline": 0.0
+   },
+   "top_overlap": {
+    "zeroshot": 0.05,
+    "lora": 0.025,
+    "mlp": 0.0,
+    "mean_baseline": 0.0,
+    "control_baseline": 0.0
+   },
+   "mse": {
+    "zeroshot": 0.00064,
+    "lora": 0.00062,
+    "mlp": 0.00062,
+    "mean_baseline": 0.00065,
+    "control_baseline": 0.00062
+   },
+   "mae": {
+    "zeroshot": 0.01404,
+    "lora": 0.01358,
+    "mlp": 0.01351,
+    "mean_baseline": 0.01389,
+    "control_baseline": 0.01356
+   },
+   "wmse": {
+    "zeroshot": 0.00781,
+    "lora": 0.00791,
+    "mlp": 0.00703,
+    "mean_baseline": 0.00792,
+    "control_baseline": 0.00796
+   },
+   "pearson_deltapert": {
+    "zeroshot": 0.14704,
+    "lora": 0.20656,
+    "mlp": 0.19834,
+    "mean_baseline": NaN,
+    "control_baseline": 0.19802
+   },
+   "pearson_deltactrl_top": {
+    "zeroshot": 0.01322,
+    "lora": 0.12428,
+    "mlp": 0.2709,
+    "mean_baseline": 0.04677,
+    "control_baseline": NaN
+   },
+   "pearson_deltapert_top": {
+    "zeroshot": 0.01849,
+    "lora": 0.07151,
+    "mlp": 0.37236,
+    "mean_baseline": NaN,
+    "control_baseline": 0.01425
+   },
+   "nir": {
+    "zeroshot": 0.06416,
+    "lora": 0.06098,
+    "mlp": 0.09093,
+    "mean_baseline": 0.06151,
+    "control_baseline": 0.06071
+   }
+  },
+  "gap_closed": {
+   "pearson_deltactrl": {
+    "zeroshot": -0.0205,
+    "lora": 0.0368,
+    "mlp": 0.1021
+   },
+   "spearman_deltactrl_de": {
+    "zeroshot": -0.0325,
+    "lora": 0.1824,
+    "mlp": 0.2183
+   },
+   "de_pr_auc": {
+    "zeroshot": 0.0137,
+    "lora": 0.0145,
+    "mlp": 0.0103
+   },
+   "direction_agreement": {
+    "zeroshot": 0.0,
+    "lora": 0.1292,
+    "mlp": 0.2598
+   },
+   "top_overlap": {
+    "zeroshot": 0.0,
+    "lora": 0.0,
+    "mlp": 0.0
+   },
+   "mse": {
+    "zeroshot": -0.0106,
+    "lora": 0.0409,
+    "mlp": 0.0287
+   },
+   "mae": {
+    "zeroshot": -0.0102,
+    "lora": 0.0252,
+    "mlp": 0.0109
+   },
+   "wmse": {
+    "zeroshot": -0.0041,
+    "lora": 0.0092,
+    "mlp": 0.0438
+   },
+   "pearson_deltapert": {
+    "zeroshot": -0.0632,
+    "lora": 0.0081,
+    "mlp": 0.0254
+   },
+   "pearson_deltactrl_top": {
+    "zeroshot": -0.0477,
+    "lora": 0.0979,
+    "mlp": 0.266
+   },
+   "pearson_deltapert_top": {
+    "zeroshot": 0.0125,
+    "lora": 0.047,
+    "mlp": 0.3506
+   },
+   "nir": {
+    "zeroshot": 0.0,
+    "lora": 0.0,
+    "mlp": 0.0087
+   }
+  }
+ }
+}

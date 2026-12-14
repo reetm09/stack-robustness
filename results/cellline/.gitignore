@@ -1,0 +1,6 @@
+# Large run outputs: predictions and checkpoints are on Box (see cellline/README.md), logs and timings are not kept.
+*.npz
+*.pt
+*.h5ad
+time_*.txt
+plan_check/
