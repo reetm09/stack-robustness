@@ -223,3 +223,8 @@ __marimo__/
 /data/*
 !/data/.gitignore
 !/data/README.md
+
+# Local caches and environment settings (written by scripts/setup_env.sh)
+.cache/
+.env
+logs/
