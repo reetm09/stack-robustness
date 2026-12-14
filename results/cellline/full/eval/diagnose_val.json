@@ -1,0 +1,75 @@
+{
+ "perturbations": 1887,
+ "cells_per_perturbation_median": 202.0,
+ "pearson_delta_vs_pool_median": {
+  "all": {
+   "n": 1887,
+   "split_half_ceiling": 0.07245774567127228,
+   "zeroshot": 0.004537494028348656,
+   "lora_10k": 0.011563385124827665,
+   "lora_40k": 0.014845567822748405,
+   "mlp": 0.030057636937751233,
+   "mean_baseline": 0.013943935178492161
+  },
+  "0 DE": {
+   "n": 1057,
+   "split_half_ceiling": 0.05580488592386246,
+   "zeroshot": 0.0013744203602353063,
+   "lora_10k": 0.010037084096894536,
+   "lora_40k": 0.010177044753270536,
+   "mlp": 0.02508026960964552,
+   "mean_baseline": 0.012517982954664695
+  },
+  ">=10 DE": {
+   "n": 98,
+   "split_half_ceiling": 0.34066587686538696,
+   "zeroshot": 0.02712875371914887,
+   "lora_10k": 0.03237364601217153,
+   "lora_40k": 0.061345115785587656,
+   "mlp": 0.11811033957283423,
+   "mean_baseline": 0.021465017109830814
+  },
+  ">=50 DE": {
+   "n": 35,
+   "split_half_ceiling": 0.5674653053283691,
+   "zeroshot": 0.061192985525554966,
+   "lora_10k": 0.057395925349423144,
+   "lora_40k": 0.11053826334915302,
+   "mlp": 0.4583925366988851,
+   "mean_baseline": 0.020326637109195606
+  }
+ },
+ "knocked_down_gene": {
+  "targets_in_panel": 1333,
+  "truth_median_change": -0.0292593352496624,
+  "truth_share_down": 0.8034508627156789,
+  "truth_share_down_by_0.1": 0.3113278319579895,
+  "zeroshot": {
+   "median_change": 0.00017106634913943708,
+   "share_down": 0.3488372093023256
+  },
+  "lora_10k": {
+   "median_change": 0.0,
+   "share_down": 0.19879969992498125
+  },
+  "lora_40k": {
+   "median_change": 0.0,
+   "share_down": 0.2115528882220555
+  },
+  "mlp": {
+   "median_change": 5.596457049250603e-05,
+   "share_down": 0.4568642160540135
+  },
+  "mean_baseline": {
+   "median_change": 5.458570740302093e-05,
+   "share_down": 0.4216054013503376
+  }
+ },
+ "mlp_vs_mean_training_delta": {
+  "pearson_median": 0.9317339658737183,
+  "norm_ratio_mlp_over_mean_delta": 1.0707110166549683,
+  "between_perturbation_sd_of_mlp_output_over_mean": 0.551655113697052
+ },
+ "mean_delta_norm": 0.6413469314575195,
+ "true_delta_norm_median": 2.2514257621261438
+}

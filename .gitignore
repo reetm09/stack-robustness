@@ -219,5 +219,12 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Datasets and model checkpoints (large, downloaded)
-data/
+# Datasets and model checkpoints (large, downloaded). Only data/'s README and .gitignore are tracked.
+/data/*
+!/data/.gitignore
+!/data/README.md
+
+# Local caches and environment settings (written by scripts/setup_env.sh)
+.cache/
+.env
+logs/
