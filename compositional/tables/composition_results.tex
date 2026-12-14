@@ -1,0 +1,24 @@
+\begin{table}[t]
+    \caption{Combinatorial perturbation prediction. Median over held-out double
+    perturbations. Pearson: correlation of predicted and true change from control
+    (higher is better). MSE: mean squared error; wMSE: MSE weighting each gene by how
+    strongly the pair changes it (primary metric; lower is better). Residual Pearson:
+    correlation of predicted and true non-additive component $r_{AB}$ on each pair's
+    top 100 DE genes (higher is better; undefined for the additive baseline).
+    Scored against a random half of each pair's cells (the other half is the technical duplicate). S-gene test (held-out genes), mean over 5 seeds of the per-seed median; 2,000 HVG panel.}
+    \label{tab:composition_results}
+    \centering
+    \begin{tabular}{lcccc}
+        \toprule
+        Model & Pearson & MSE & wMSE & Residual Pearson \\
+        \midrule
+        Additive baseline     & 0.921 & 0.00198 & 0.0168 & -- \\
+        Weighted prediction   & \textbf{0.921} & \textbf{0.00181} & \textbf{0.0164} & 0.298 \\
+        Ridge regression      & 0.901 & 0.00190 & 0.0239 & 0.280 \\
+        STACK embedding + ridge& 0.857 & 0.00240 & 0.0370 & \textbf{0.467} \\
+        STACK frozen (A$\to$B)& -- & -- & -- & -- \\
+        STACK fine-tuned      & 0.812 & 0.00328 & 0.0425 & 0.234 \\
+        STACK, mean of both orders& -- & -- & -- & -- \\
+        \bottomrule
+    \end{tabular}
+\end{table}
