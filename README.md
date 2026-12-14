@@ -1,6 +1,6 @@
-# stack-robustness
+# CS 182/282 Final Project
 
-Code, stored results and paper tables for our CS 182 project on in-context learning with STACK
+Code, stored results and paper tables for our CS182/282 final project on in-context learning with STACK
 for single-cell perturbation prediction. The folders:
 
 | folder | what it holds |
@@ -15,5 +15,3 @@ for single-cell perturbation prediction. The folders:
 **To reproduce a result, start with [`REPRODUCIBILITY.md`](REPRODUCIBILITY.md):** it gives the
 environment, inputs, commands and numbers to check for each analysis, and links to that
 analysis's own README.
-
-CS 282 Final Project

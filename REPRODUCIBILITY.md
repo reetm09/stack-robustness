@@ -54,7 +54,7 @@ in outline:
 Conda environment from `environment.yml` (`bash scripts/setup_env.sh`), then
 `python -m stack_quality.run --prompt-draws 10` (GPU) for the full run, or the notebook
 `robustness/scripts/robustness_figure.ipynb` to rebuild the figures from the stored scores in
-`results/robustness/pbmc_donor1/` (CPU). [`robustness/README.md`](robustness/README.md) has one
+`results/robustness/pbmc_donor1/`. [`robustness/README.md`](robustness/README.md) has one
 section per paper result, with the files, commands and numbers to check.
 
 ## Test-time training and adaptation (Norman et al. 2019)
