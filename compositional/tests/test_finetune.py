@@ -48,7 +48,7 @@ def fake_window_loss(model, cells, task, pools, config, rng, device):
     x = torch.from_numpy(rng.normal(size=(4, DIM)).astype(np.float32))
     loss = (model(x) - 1.0).pow(2).mean()
     return {"loss": loss, "recon_loss": loss.detach(), "mmd_loss": loss.detach() * 0,
-            "sw_loss": loss.detach() * 0, "cls_loss": loss.detach() * 0}
+            "sw_loss": loss.detach() * 0, "cls_loss": loss.detach() * 0, "mean_loss": loss.detach() * 0}
 
 
 @pytest.fixture(autouse=True)
