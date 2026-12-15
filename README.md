@@ -5,7 +5,7 @@ for single-cell perturbation prediction. The folders:
 
 | folder | what it holds |
 |---|---|
-| `src/stack_robustness/` | scoring code shared by every analysis: targets, controls, metrics |
+| [`src/stack_robustness/`](src/stack_robustness/README.md) | scoring code shared by every analysis: targets, controls, metrics, and their definitions |
 | `ttt/` | loading STACK, LoRA, adaptation and generation code reused by the analyses |
 | `compositional/` | combinatorial perturbations (Norman et al. 2019) |
 | `cellline/` | cross-cell-line transfer, HEK293T to HCT116 (X-Atlas/Orion) |
